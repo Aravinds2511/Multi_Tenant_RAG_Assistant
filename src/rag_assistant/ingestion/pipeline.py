@@ -1,0 +1,182 @@
+"""Idempotent document ingestion pipeline with SHA-256 deduplication."""
+
+from dataclasses import dataclass, field
+import hashlib
+import json
+from pathlib import Path
+
+import psycopg
+
+from rag_assistant.db import get_connection
+from rag_assistant.ingestion.extractors import extract_document
+
+
+@dataclass(frozen=True)
+class IngestFileResult:
+    """Outcome of ingesting a single file."""
+
+    path: str
+    status: str  # 'done' | 'skipped' | 'failed'
+    document_id: int | None
+    error: str | None = None
+
+
+@dataclass
+class IngestSummary:
+    """Aggregated outcome for an ingestion run."""
+
+    tenant_id: str
+    total: int = 0
+    done: int = 0
+    skipped: int = 0
+    failed: int = 0
+    results: list[IngestFileResult] = field(default_factory=list)
+
+
+def compute_sha256(path: Path, chunk_size: int = 65536) -> str:
+    """Compute the SHA-256 hex digest of a file."""
+    hasher = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(chunk_size):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def ingest_file(
+    conn: psycopg.Connection,
+    tenant_id: str,
+    file_path: Path,
+) -> IngestFileResult:
+    """Ingest a single file idempotently using (tenant_id, content_hash)."""
+    resolved = file_path.resolve()
+    source_uri = str(resolved)
+    filename = resolved.name
+    file_type = resolved.suffix.lower().lstrip(".") or "unknown"
+    content_hash = compute_sha256(resolved)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, status
+            FROM documents
+            WHERE tenant_id = %s AND content_hash = %s
+            """,
+            (tenant_id, content_hash),
+        )
+        existing = cur.fetchone()
+
+        if existing is not None:
+            doc_id, existing_status = existing
+            if existing_status == "done":
+                return IngestFileResult(
+                    path=source_uri,
+                    status="skipped",
+                    document_id=doc_id,
+                )
+            cur.execute(
+                """
+                UPDATE documents
+                SET source_uri = %s,
+                    filename = %s,
+                    file_type = %s,
+                    status = 'processing',
+                    error_message = NULL,
+                    updated_at = now()
+                WHERE id = %s
+                """,
+                (source_uri, filename, file_type, doc_id),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO documents (
+                    tenant_id, source_uri, filename, file_type, content_hash, status
+                )
+                VALUES (%s, %s, %s, %s, %s, 'pending')
+                RETURNING id
+                """,
+                (tenant_id, source_uri, filename, file_type, content_hash),
+            )
+            doc_id = cur.fetchone()[0]
+            cur.execute(
+                """
+                UPDATE documents
+                SET status = 'processing', updated_at = now()
+                WHERE id = %s
+                """,
+                (doc_id,),
+            )
+    conn.commit()
+
+    try:
+        extracted = extract_document(resolved)
+    except Exception as exc:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE documents
+                SET status = 'failed',
+                    error_message = %s,
+                    updated_at = now()
+                WHERE id = %s
+                """,
+                (str(exc), doc_id),
+            )
+        conn.commit()
+        return IngestFileResult(
+            path=source_uri,
+            status="failed",
+            document_id=doc_id,
+            error=str(exc),
+        )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE documents
+            SET status = 'done',
+                error_message = NULL,
+                metadata_json = %s::jsonb,
+                updated_at = now()
+            WHERE id = %s
+            """,
+            (json.dumps(extracted.metadata), doc_id),
+        )
+    conn.commit()
+    return IngestFileResult(
+        path=source_uri,
+        status="done",
+        document_id=doc_id,
+    )
+
+
+def ingest_directory(
+    tenant_id: str,
+    path: Path,
+    database_url: str | None = None,
+) -> IngestSummary:
+    """Ingest all files in a directory (or a single file) for a tenant."""
+    if not path.exists():
+        raise FileNotFoundError(f"Ingestion path does not exist: {path}")
+
+    if path.is_file():
+        files = [path]
+    else:
+        files = sorted(
+            p for p in path.rglob("*") if p.is_file() and not p.name.startswith(".")
+        )
+
+    summary = IngestSummary(tenant_id=tenant_id)
+    with get_connection(database_url) as conn:
+        for file_path in files:
+            result = ingest_file(conn, tenant_id, file_path)
+            summary.total += 1
+            summary.results.append(result)
+            if result.status == "done":
+                summary.done += 1
+            elif result.status == "skipped":
+                summary.skipped += 1
+            else:
+                summary.failed += 1
+
+    return summary
