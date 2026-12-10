@@ -12,11 +12,11 @@ CREATE TABLE IF NOT EXISTS documents (
     metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT uq_documents_tenant_content_hash UNIQUE (tenant_id, content_hash)
+    CONSTRAINT uq_documents_tenant_source_uri UNIQUE (tenant_id, source_uri)
 );
 
 CREATE INDEX IF NOT EXISTS idx_documents_tenant_status
     ON documents (tenant_id, status);
 
-CREATE INDEX IF NOT EXISTS idx_documents_tenant_source_uri
-    ON documents (tenant_id, source_uri);
+CREATE INDEX IF NOT EXISTS idx_documents_tenant_content_hash
+    ON documents (tenant_id, content_hash);

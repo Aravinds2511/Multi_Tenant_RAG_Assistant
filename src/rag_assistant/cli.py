@@ -1,6 +1,7 @@
 """CLI entry point for rag-assistant."""
 
 import argparse
+import logging
 from pathlib import Path
 import sys
 
@@ -38,6 +39,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return an exit code."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -61,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [FAILED] {res.path}: {res.error}", file=sys.stderr)
             else:
                 print(f"  [{res.status.upper()}] {res.path} (id={res.document_id})")
-        return 0
+        return 1 if summary.failed > 0 else 0
 
     return 1
 

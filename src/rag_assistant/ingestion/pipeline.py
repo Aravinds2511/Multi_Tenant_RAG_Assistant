@@ -1,14 +1,17 @@
-"""Idempotent document ingestion pipeline with SHA-256 deduplication."""
+"""Idempotent document ingestion pipeline with SHA-256 change detection."""
 
 from dataclasses import dataclass, field
 import hashlib
 import json
+import logging
 from pathlib import Path
 
 import psycopg
 
 from rag_assistant.db import get_connection
 from rag_assistant.ingestion.extractors import extract_document
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -47,65 +50,62 @@ def ingest_file(
     tenant_id: str,
     file_path: Path,
 ) -> IngestFileResult:
-    """Ingest a single file idempotently using (tenant_id, content_hash)."""
+    """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
     resolved = file_path.resolve()
     source_uri = str(resolved)
     filename = resolved.name
     file_type = resolved.suffix.lower().lstrip(".") or "unknown"
-    content_hash = compute_sha256(resolved)
+
+    try:
+        content_hash = compute_sha256(resolved)
+    except OSError as exc:
+        logger.warning("Failed to read '%s' for tenant '%s': %s", source_uri, tenant_id, exc)
+        return IngestFileResult(
+            path=source_uri,
+            status="failed",
+            document_id=None,
+            error=str(exc),
+        )
 
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, status
-            FROM documents
-            WHERE tenant_id = %s AND content_hash = %s
-            """,
-            (tenant_id, content_hash),
-        )
-        existing = cur.fetchone()
-
-        if existing is not None:
-            doc_id, existing_status = existing
-            if existing_status == "done":
-                return IngestFileResult(
-                    path=source_uri,
-                    status="skipped",
-                    document_id=doc_id,
-                )
-            cur.execute(
-                """
-                UPDATE documents
-                SET source_uri = %s,
-                    filename = %s,
-                    file_type = %s,
-                    status = 'processing',
-                    error_message = NULL,
-                    updated_at = now()
-                WHERE id = %s
-                """,
-                (source_uri, filename, file_type, doc_id),
+            INSERT INTO documents (
+                tenant_id, source_uri, filename, file_type, content_hash, status
             )
-        else:
+            VALUES (%s, %s, %s, %s, %s, 'processing')
+            ON CONFLICT (tenant_id, source_uri) DO UPDATE
+            SET filename = EXCLUDED.filename,
+                file_type = EXCLUDED.file_type,
+                content_hash = EXCLUDED.content_hash,
+                status = 'processing',
+                error_message = NULL,
+                updated_at = now()
+            WHERE documents.status IS DISTINCT FROM 'done'
+               OR documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+            RETURNING id
+            """,
+            (tenant_id, source_uri, filename, file_type, content_hash),
+        )
+        row = cur.fetchone()
+        if row is None:
             cur.execute(
                 """
-                INSERT INTO documents (
-                    tenant_id, source_uri, filename, file_type, content_hash, status
-                )
-                VALUES (%s, %s, %s, %s, %s, 'pending')
-                RETURNING id
+                SELECT id
+                FROM documents
+                WHERE tenant_id = %s AND source_uri = %s
                 """,
-                (tenant_id, source_uri, filename, file_type, content_hash),
+                (tenant_id, source_uri),
             )
             doc_id = cur.fetchone()[0]
-            cur.execute(
-                """
-                UPDATE documents
-                SET status = 'processing', updated_at = now()
-                WHERE id = %s
-                """,
-                (doc_id,),
+            conn.commit()
+            logger.info("Skipped unchanged document '%s' (id=%s)", filename, doc_id)
+            return IngestFileResult(
+                path=source_uri,
+                status="skipped",
+                document_id=doc_id,
             )
+        doc_id = row[0]
     conn.commit()
 
     try:
@@ -123,6 +123,13 @@ def ingest_file(
                 (str(exc), doc_id),
             )
         conn.commit()
+        logger.warning(
+            "Failed to extract '%s' (id=%s, tenant=%s): %s",
+            filename,
+            doc_id,
+            tenant_id,
+            exc,
+        )
         return IngestFileResult(
             path=source_uri,
             status="failed",
@@ -143,6 +150,7 @@ def ingest_file(
             (json.dumps(extracted.metadata), doc_id),
         )
     conn.commit()
+    logger.info("Ingested '%s' (id=%s, tenant=%s)", filename, doc_id, tenant_id)
     return IngestFileResult(
         path=source_uri,
         status="done",

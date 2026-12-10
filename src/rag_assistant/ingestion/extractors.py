@@ -1,12 +1,19 @@
 """Document extractors (PDF, DOCX, TXT/MD) and text normalization."""
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 import re
 from typing import Any
 
 import docx
+from docx.oxml.table import CT_Tbl
+from docx.oxml.text.paragraph import CT_P
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 import pymupdf
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 MIN_PAGE_TEXT_CHARS = 20
@@ -91,23 +98,33 @@ def extract_pdf(path: Path) -> list[PageText]:
 
 
 def extract_docx(path: Path) -> list[PageText]:
-    """Extract normalized text from paragraphs and tables of a DOCX file."""
+    """Extract normalized text from paragraphs and tables of a DOCX file in document order."""
     try:
         document = docx.Document(path)
     except Exception as exc:
         raise ExtractionError(f"Failed to open DOCX '{path.name}': {exc}") from exc
 
     parts: list[str] = []
-    for paragraph in document.paragraphs:
-        text = paragraph.text.strip()
-        if text:
-            parts.append(text)
-
-    for table in document.tables:
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-            if cells:
-                parts.append(" | ".join(cells))
+    for child in document.element.body.iterchildren():
+        if isinstance(child, CT_P):
+            text = Paragraph(child, document).text.strip()
+            if text:
+                parts.append(text)
+        elif isinstance(child, CT_Tbl):
+            table = Table(child, document)
+            for row in table.rows:
+                seen_tcs: set[int] = set()
+                cells: list[str] = []
+                for cell in row.cells:
+                    tc_id = id(cell._tc)
+                    if tc_id in seen_tcs:
+                        continue
+                    seen_tcs.add(tc_id)
+                    cell_text = cell.text.strip()
+                    if cell_text:
+                        cells.append(cell_text)
+                if cells:
+                    parts.append(" | ".join(cells))
 
     normalized = normalize_text("\n\n".join(parts))
     if not normalized:
@@ -119,16 +136,14 @@ def extract_docx(path: Path) -> list[PageText]:
 def extract_txt(path: Path) -> list[PageText]:
     """Extract normalized text from a UTF-8 or fallback-encoded TXT/MD file."""
     raw_bytes = path.read_bytes()
-    text: str | None = None
-    for encoding in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
+    for encoding in ("utf-8", "utf-8-sig", "cp1252"):
         try:
             text = raw_bytes.decode(encoding)
             break
         except UnicodeDecodeError:
             continue
-
-    if text is None:
-        text = raw_bytes.decode("utf-8", errors="replace")
+    else:
+        text = raw_bytes.decode("latin-1")
 
     normalized = normalize_text(text)
     if not normalized:
@@ -160,6 +175,13 @@ def extract_document(path: Path) -> ExtractedDocument:
 
     full_text = "\n\n".join(p.text for p in pages if p.text)
     scanned_pages = [p.page_number for p in pages if p.is_empty_or_scanned]
+    if scanned_pages:
+        logger.warning(
+            "Document '%s' has %d empty/possibly scanned page(s): %s",
+            path.name,
+            len(scanned_pages),
+            scanned_pages,
+        )
     metadata: dict[str, Any] = {
         "page_count": len(pages),
         "char_count": len(full_text),
