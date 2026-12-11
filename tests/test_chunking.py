@@ -7,6 +7,7 @@ import docx
 import psycopg
 import pytest
 
+from rag_assistant.cli import main as cli_main
 from rag_assistant.db import apply_migrations, get_connection
 from rag_assistant.ingestion.chunking import (
     ChunkingConfig,
@@ -256,3 +257,146 @@ def test_pipeline_persists_chunks_and_enforces_tenant_fk(
             contents = [r[0] for r in cur.fetchall()]
     assert any("Updated content." in c for c in contents)
     assert not any("First version" in c for c in contents)
+
+
+def test_heading_followed_immediately_by_table_stays_in_one_chunk() -> None:
+    md_text = (
+        "# Role Matrix\n"
+        "| Role | Access |\n"
+        "| --- | --- |\n"
+        "| Admin | Full |\n"
+        "| User | Read |\n\n"
+        "Follow-up paragraph after table."
+    )
+    doc = _make_doc([md_text], file_type="md")
+    tok = WhitespaceTokenizer()
+    chunks = chunk_document(
+        doc,
+        config=ChunkingConfig(strategy="structure", chunk_size=25, overlap=5),
+        encoder=tok,
+    )
+
+    table_chunks = [c for c in chunks if "| Role | Access |" in c.content]
+    assert len(table_chunks) == 1
+    assert "| User | Read |" in table_chunks[0].content
+
+
+def test_chained_and_oversized_headings_avoid_orphan_chunks() -> None:
+    # Chained headings: # H1 -> ## H2 -> ### H3 -> body
+    md_text = (
+        "# H1\n\n"
+        "## H2\n\n"
+        "### H3\n\n"
+        "Body text under H3.\n\n"
+        "## Oversized\n\n"
+        + " ".join(f"w{i}" for i in range(40))
+    )
+    doc = _make_doc([md_text], file_type="md")
+    tok = WhitespaceTokenizer()
+    chunks = chunk_document(
+        doc,
+        config=ChunkingConfig(strategy="structure", chunk_size=20, overlap=4),
+        encoder=tok,
+    )
+
+    assert "Body text under H3." in chunks[0].content
+    assert "# H1" in chunks[0].content
+    assert chunks[0].section_heading == "H1 > H2 > H3"
+    # Oversized section should not emit a tiny orphan "## Oversized" chunk.
+    oversized_chunks = [c for c in chunks if c.section_heading == "H1 > Oversized"]
+    assert len(oversized_chunks) >= 2
+    assert len(oversized_chunks[0].content.split()) > 5
+
+
+def test_single_pipe_prose_not_treated_as_table_while_docx_table_is(tmp_path: Path) -> None:
+    prose = "Use cmd1 | cmd2 or status 'pending' | 'done' in shell."
+    doc = _make_doc([prose], file_type="md")
+    tok = WhitespaceTokenizer()
+    chunks = chunk_document(
+        doc,
+        config=ChunkingConfig(strategy="structure", chunk_size=50, overlap=5),
+        encoder=tok,
+    )
+    assert len(chunks) == 1
+    assert chunks[0].content == prose
+
+    docx_path = tmp_path / "two_col.docx"
+    d = docx.Document()
+    tbl = d.add_table(rows=2, cols=2)
+    tbl.cell(0, 0).text = "Col1"
+    tbl.cell(0, 1).text = "Col2"
+    tbl.cell(1, 0).text = "Val1"
+    tbl.cell(1, 1).text = "Val2"
+    d.save(docx_path)
+
+    extracted = extract_document(docx_path)
+    assert "| Col1 | Col2 |" in extracted.full_text
+    assert "| Val1 | Val2 |" in extracted.full_text
+
+
+def test_nist_numbered_headings_detected_and_toc_ignored() -> None:
+    text = (
+        "2.2.2. Authenticator Requirements . . . 7\n"
+        "2.2.3. Verifier Requirements 12\n\n"
+        "2.2.2. Authenticator Requirements\n\n"
+        "Authenticators must be bound to the subscriber.\n\n"
+        "1. First list item.\n"
+        "2. Second list item."
+    )
+    doc = _make_doc([text], file_type="pdf")
+    tok = WhitespaceTokenizer()
+    chunks = chunk_document(
+        doc,
+        config=ChunkingConfig(strategy="structure", chunk_size=100, overlap=10),
+        encoder=tok,
+    )
+
+    headings = [c.section_heading for c in chunks]
+    assert "2.2.2 Authenticator Requirements" in headings
+    assert not any(h and ("7" in h or "12" in h) for h in headings)
+
+
+def test_inspect_chunks_cli_and_pipeline_failure_marks_failed(
+    tmp_path: Path, test_tenant: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    md_file = tmp_path / "sample.md"
+    md_file.write_text("# Title\n\nSome sample content for inspection.", encoding="utf-8")
+
+    # Test CLI inspect-chunks with Whitespace-sized doc? Use real CLI path.
+    exit_code = cli_main(
+        ["inspect-chunks", "--doc", str(md_file), "--strategy", "structure", "--limit", "2"]
+    )
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    assert "total_chunks=1" in captured.out
+    assert "p.1" in captured.out
+
+    # Test pipeline failure during chunking marks document status = 'failed'.
+    class BrokenEncoder:
+        model_name = "broken"
+
+        def encode_with_offsets(self, text: str) -> list[tuple[int, int]]:
+            raise RuntimeError("tokenizer boom")
+
+        def count_tokens(self, text: str) -> int:
+            raise RuntimeError("tokenizer boom")
+
+    summary = ingest_directory(
+        tenant_id=test_tenant,
+        path=tmp_path,
+        chunk_config=ChunkingConfig(strategy="structure", chunk_size=50, overlap=5),
+        encoder=BrokenEncoder(),
+    )
+    assert summary.failed == 1
+    assert "tokenizer boom" in (summary.results[0].error or "")
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT status, error_message FROM documents WHERE tenant_id = %s",
+                (test_tenant,),
+            )
+            row = cur.fetchone()
+    assert row is not None
+    assert row[0] == "failed"
+    assert "tokenizer boom" in (row[1] or "")

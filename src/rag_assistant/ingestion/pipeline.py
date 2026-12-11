@@ -146,72 +146,100 @@ def ingest_file(
             error=str(exc),
         )
 
-    settings = get_settings()
-    cfg = chunk_config or ChunkingConfig(
-        strategy=settings.chunk_strategy,
-        chunk_size=settings.chunk_size,
-        overlap=settings.chunk_overlap,
-        tokenizer_model=settings.embedding_model,
-        version=settings.chunking_version,
-    )
-    chunks = chunk_document(extracted, config=cfg, encoder=encoder)
-    doc_metadata = {
-        **extracted.metadata,
-        "chunking": {
-            **cfg.to_metadata(),
-            "chunk_count": len(chunks),
-        },
-    }
-
-    with conn.cursor() as cur:
-        cur.execute("DELETE FROM chunks WHERE document_id = %s", (doc_id,))
-        if chunks:
-            cur.executemany(
-                """
-                INSERT INTO chunks (
-                    document_id,
-                    tenant_id,
-                    chunk_index,
-                    content,
-                    token_count,
-                    page_start,
-                    page_end,
-                    section_heading,
-                    char_start,
-                    char_end,
-                    metadata_json
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
-                """,
-                [
-                    (
-                        doc_id,
-                        tenant_id,
-                        chunk.chunk_index,
-                        chunk.content,
-                        chunk.token_count,
-                        chunk.page_start,
-                        chunk.page_end,
-                        chunk.section_heading,
-                        chunk.char_start,
-                        chunk.char_end,
-                        json.dumps(chunk.metadata),
-                    )
-                    for chunk in chunks
-                ],
-            )
-        cur.execute(
-            """
-            UPDATE documents
-            SET status = 'done',
-                error_message = NULL,
-                metadata_json = %s::jsonb,
-                updated_at = now()
-            WHERE id = %s
-            """,
-            (json.dumps(doc_metadata), doc_id),
+    try:
+        settings = get_settings()
+        cfg = chunk_config or ChunkingConfig(
+            strategy=settings.chunk_strategy,
+            chunk_size=settings.chunk_size,
+            overlap=settings.chunk_overlap,
+            tokenizer_model=settings.embedding_model,
+            version=settings.chunking_version,
         )
-    conn.commit()
+        chunks = chunk_document(extracted, config=cfg, encoder=encoder)
+        doc_metadata = {
+            **extracted.metadata,
+            "chunking": {
+                **cfg.to_metadata(),
+                "chunk_count": len(chunks),
+            },
+        }
+
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM chunks WHERE document_id = %s", (doc_id,))
+            if chunks:
+                cur.executemany(
+                    """
+                    INSERT INTO chunks (
+                        document_id,
+                        tenant_id,
+                        chunk_index,
+                        content,
+                        token_count,
+                        page_start,
+                        page_end,
+                        section_heading,
+                        char_start,
+                        char_end,
+                        metadata_json
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+                    """,
+                    [
+                        (
+                            doc_id,
+                            tenant_id,
+                            chunk.chunk_index,
+                            chunk.content,
+                            chunk.token_count,
+                            chunk.page_start,
+                            chunk.page_end,
+                            chunk.section_heading,
+                            chunk.char_start,
+                            chunk.char_end,
+                            json.dumps(chunk.metadata),
+                        )
+                        for chunk in chunks
+                    ],
+                )
+            cur.execute(
+                """
+                UPDATE documents
+                SET status = 'done',
+                    error_message = NULL,
+                    metadata_json = %s::jsonb,
+                    updated_at = now()
+                WHERE id = %s
+                """,
+                (json.dumps(doc_metadata), doc_id),
+            )
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE documents
+                SET status = 'failed',
+                    error_message = %s,
+                    updated_at = now()
+                WHERE id = %s
+                """,
+                (str(exc), doc_id),
+            )
+        conn.commit()
+        logger.warning(
+            "Failed to chunk/store '%s' (id=%s, tenant=%s): %s",
+            filename,
+            doc_id,
+            tenant_id,
+            exc,
+        )
+        return IngestFileResult(
+            path=source_uri,
+            status="failed",
+            document_id=doc_id,
+            error=str(exc),
+        )
     logger.info(
         "Ingested '%s' (id=%s, tenant=%s, chunks=%d)",
         filename,

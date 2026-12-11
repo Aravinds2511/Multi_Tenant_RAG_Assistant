@@ -223,7 +223,8 @@ def _split_span_fixed(
 
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
-_NUM_HEADING_RE = re.compile(r"^(\d+(?:\.\d+){1,3})\s+([A-Z][^\n]{2,80})$")
+_NUM_HEADING_RE = re.compile(r"^(\d+(?:\.\d+){1,3})\.?\s+([A-Z][^\n]{2,80})$")
+_TOC_LINE_RE = re.compile(r"(?:\.\s*){3,}|\s+\d+$")
 
 
 def _parse_heading(line: str) -> tuple[int, str] | None:
@@ -235,7 +236,7 @@ def _parse_heading(line: str) -> tuple[int, str] | None:
     num_match = _NUM_HEADING_RE.match(line)
     if num_match:
         title = num_match.group(2).strip()
-        if not title.endswith((".", ",", ";")):
+        if not title.endswith((".", ",", ";")) and not _TOC_LINE_RE.search(title):
             level = num_match.group(1).count(".") + 1
             return min(level, 6), f"{num_match.group(1)} {title}"
 
@@ -243,11 +244,9 @@ def _parse_heading(line: str) -> tuple[int, str] | None:
 
 
 def _is_table_line(line: str) -> bool:
-    """Return True if a line looks like a Markdown or pipe-delimited table row."""
+    """Return True if a line looks like a Markdown or multi-pipe table row."""
     stripped = line.strip()
-    return "|" in stripped and (
-        stripped.startswith("|") or stripped.count("|") >= 1
-    )
+    return stripped.startswith("|") or stripped.count("|") >= 2
 
 
 @dataclass
@@ -257,6 +256,7 @@ class _Block:
     start: int
     end: int
     section_heading: str | None
+    is_heading_only: bool = False
 
 
 def _segment_into_blocks(full_text: str) -> list[_Block]:
@@ -275,16 +275,25 @@ def _segment_into_blocks(full_text: str) -> list[_Block]:
     block_start: int | None = None
     block_end: int | None = None
     in_table = False
+    block_is_heading_only = False
 
     def flush_block() -> None:
-        nonlocal block_start, block_end, in_table
+        nonlocal block_start, block_end, in_table, block_is_heading_only
         if block_start is not None and block_end is not None:
             trimmed = _trim_span(full_text, block_start, block_end)
             if trimmed is not None:
-                blocks.append(_Block(trimmed[0], trimmed[1], current_heading))
+                blocks.append(
+                    _Block(
+                        trimmed[0],
+                        trimmed[1],
+                        current_heading,
+                        is_heading_only=block_is_heading_only,
+                    )
+                )
         block_start = None
         block_end = None
         in_table = False
+        block_is_heading_only = False
 
     for line_start, line_end, line in lines_with_offsets:
         stripped = line.strip()
@@ -304,6 +313,7 @@ def _segment_into_blocks(full_text: str) -> list[_Block]:
             block_start = line_start
             block_end = line_end
             in_table = False
+            block_is_heading_only = True
             continue
 
         line_is_table = _is_table_line(stripped)
@@ -311,16 +321,17 @@ def _segment_into_blocks(full_text: str) -> list[_Block]:
             block_start = line_start
             block_end = line_end
             in_table = line_is_table
-        elif line_is_table != in_table and not (
-            # Keep a heading attached to an immediately following table.
-            in_table is False and _parse_heading(full_text[block_start:block_end].strip()) is not None
-        ):
+            block_is_heading_only = False
+        elif line_is_table != in_table and not block_is_heading_only:
             flush_block()
             block_start = line_start
             block_end = line_end
             in_table = line_is_table
+            block_is_heading_only = False
         else:
             block_end = line_end
+            in_table = in_table or line_is_table
+            block_is_heading_only = False
 
     flush_block()
     return blocks
@@ -371,6 +382,7 @@ def chunk_document(
     pending_start: int | None = None
     pending_end: int | None = None
     pending_heading: str | None = None
+    pending_heading_only = False
 
     def emit_span(s_start: int, s_end: int, heading: str | None) -> None:
         trimmed = _trim_span(full_text, s_start, s_end)
@@ -396,24 +408,44 @@ def chunk_document(
         )
 
     def flush_pending() -> None:
-        nonlocal pending_start, pending_end, pending_heading
+        nonlocal pending_start, pending_end, pending_heading, pending_heading_only
         if pending_start is not None and pending_end is not None:
             emit_span(pending_start, pending_end, pending_heading)
         pending_start = None
         pending_end = None
         pending_heading = None
+        pending_heading_only = False
 
     for block in blocks:
         block_tokens = tok.count_tokens(full_text[block.start : block.end])
 
-        # Heading changed -> flush current section before starting the next.
+        # Heading changed: merge heading-only pending spans into the next block when possible
+        # so parent headings don't become tiny orphan chunks.
         if pending_start is not None and block.section_heading != pending_heading:
-            flush_pending()
+            if (
+                pending_heading_only
+                and block_tokens <= cfg.chunk_size
+                and tok.count_tokens(full_text[pending_start : block.end]) <= cfg.chunk_size
+            ):
+                pending_end = block.end
+                pending_heading = block.section_heading
+                pending_heading_only = block.is_heading_only
+                continue
+            if not (pending_heading_only and block_tokens > cfg.chunk_size):
+                flush_pending()
 
         if block_tokens > cfg.chunk_size:
-            flush_pending()
+            if pending_start is not None and pending_heading_only:
+                split_start = pending_start
+                pending_start = None
+                pending_end = None
+                pending_heading = None
+                pending_heading_only = False
+            else:
+                flush_pending()
+                split_start = block.start
             sub_spans = _split_span_fixed(
-                full_text, block.start, block.end, cfg, tok
+                full_text, split_start, block.end, cfg, tok
             )
             for c_start, c_end, tok_count in sub_spans:
                 p_start, p_end = _resolve_page_range(c_start, c_end, page_spans)
@@ -436,15 +468,18 @@ def chunk_document(
             pending_start = block.start
             pending_end = block.end
             pending_heading = block.section_heading
+            pending_heading_only = block.is_heading_only
         else:
             candidate_tokens = tok.count_tokens(full_text[pending_start : block.end])
             if candidate_tokens <= cfg.chunk_size:
                 pending_end = block.end
+                pending_heading_only = pending_heading_only and block.is_heading_only
             else:
                 flush_pending()
                 pending_start = block.start
                 pending_end = block.end
                 pending_heading = block.section_heading
+                pending_heading_only = block.is_heading_only
 
     flush_pending()
     return chunks

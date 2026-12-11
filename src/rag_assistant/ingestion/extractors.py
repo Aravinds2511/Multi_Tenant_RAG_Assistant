@@ -132,7 +132,7 @@ def extract_docx(path: Path) -> list[PageText]:
                     if cell_text:
                         cells.append(cell_text)
                 if cells:
-                    parts.append(" | ".join(cells))
+                    parts.append(f"| {' | '.join(cells)} |")
 
     normalized = normalize_text("\n\n".join(parts))
     if not normalized:

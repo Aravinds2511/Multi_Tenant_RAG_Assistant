@@ -134,11 +134,12 @@ def main(argv: list[str] | None = None) -> int:
             f"chunk_size={cfg.chunk_size} | overlap={cfg.overlap} | total_chunks={len(chunks)}"
         )
         for chunk in display_chunks:
-            pages = (
-                f"p.{chunk.page_start}"
-                if chunk.page_start == chunk.page_end
-                else f"pp.{chunk.page_start}-{chunk.page_end}"
-            )
+            if chunk.page_start is None:
+                pages = "p.?"
+            elif chunk.page_start == chunk.page_end:
+                pages = f"p.{chunk.page_start}"
+            else:
+                pages = f"pp.{chunk.page_start}-{chunk.page_end}"
             heading = chunk.section_heading or "<none>"
             preview = chunk.content.replace("\n", " ")[:140]
             print(
