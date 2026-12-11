@@ -8,7 +8,13 @@ from pathlib import Path
 
 import psycopg
 
+from rag_assistant.config import get_settings
 from rag_assistant.db import get_connection
+from rag_assistant.ingestion.chunking import (
+    ChunkingConfig,
+    TokenEncoder,
+    chunk_document,
+)
 from rag_assistant.ingestion.extractors import extract_document
 
 logger = logging.getLogger(__name__)
@@ -21,6 +27,7 @@ class IngestFileResult:
     path: str
     status: str  # 'done' | 'skipped' | 'failed'
     document_id: int | None
+    chunk_count: int = 0
     error: str | None = None
 
 
@@ -49,6 +56,8 @@ def ingest_file(
     conn: psycopg.Connection,
     tenant_id: str,
     file_path: Path,
+    chunk_config: ChunkingConfig | None = None,
+    encoder: TokenEncoder | None = None,
 ) -> IngestFileResult:
     """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
     resolved = file_path.resolve()
@@ -137,7 +146,60 @@ def ingest_file(
             error=str(exc),
         )
 
+    settings = get_settings()
+    cfg = chunk_config or ChunkingConfig(
+        strategy=settings.chunk_strategy,
+        chunk_size=settings.chunk_size,
+        overlap=settings.chunk_overlap,
+        tokenizer_model=settings.embedding_model,
+        version=settings.chunking_version,
+    )
+    chunks = chunk_document(extracted, config=cfg, encoder=encoder)
+    doc_metadata = {
+        **extracted.metadata,
+        "chunking": {
+            **cfg.to_metadata(),
+            "chunk_count": len(chunks),
+        },
+    }
+
     with conn.cursor() as cur:
+        cur.execute("DELETE FROM chunks WHERE document_id = %s", (doc_id,))
+        if chunks:
+            cur.executemany(
+                """
+                INSERT INTO chunks (
+                    document_id,
+                    tenant_id,
+                    chunk_index,
+                    content,
+                    token_count,
+                    page_start,
+                    page_end,
+                    section_heading,
+                    char_start,
+                    char_end,
+                    metadata_json
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+                """,
+                [
+                    (
+                        doc_id,
+                        tenant_id,
+                        chunk.chunk_index,
+                        chunk.content,
+                        chunk.token_count,
+                        chunk.page_start,
+                        chunk.page_end,
+                        chunk.section_heading,
+                        chunk.char_start,
+                        chunk.char_end,
+                        json.dumps(chunk.metadata),
+                    )
+                    for chunk in chunks
+                ],
+            )
         cur.execute(
             """
             UPDATE documents
@@ -147,14 +209,21 @@ def ingest_file(
                 updated_at = now()
             WHERE id = %s
             """,
-            (json.dumps(extracted.metadata), doc_id),
+            (json.dumps(doc_metadata), doc_id),
         )
     conn.commit()
-    logger.info("Ingested '%s' (id=%s, tenant=%s)", filename, doc_id, tenant_id)
+    logger.info(
+        "Ingested '%s' (id=%s, tenant=%s, chunks=%d)",
+        filename,
+        doc_id,
+        tenant_id,
+        len(chunks),
+    )
     return IngestFileResult(
         path=source_uri,
         status="done",
         document_id=doc_id,
+        chunk_count=len(chunks),
     )
 
 
@@ -162,6 +231,8 @@ def ingest_directory(
     tenant_id: str,
     path: Path,
     database_url: str | None = None,
+    chunk_config: ChunkingConfig | None = None,
+    encoder: TokenEncoder | None = None,
 ) -> IngestSummary:
     """Ingest all files in a directory (or a single file) for a tenant."""
     if not path.exists():
@@ -177,7 +248,13 @@ def ingest_directory(
     summary = IngestSummary(tenant_id=tenant_id)
     with get_connection(database_url) as conn:
         for file_path in files:
-            result = ingest_file(conn, tenant_id, file_path)
+            result = ingest_file(
+                conn,
+                tenant_id,
+                file_path,
+                chunk_config=chunk_config,
+                encoder=encoder,
+            )
             summary.total += 1
             summary.results.append(result)
             if result.status == "done":

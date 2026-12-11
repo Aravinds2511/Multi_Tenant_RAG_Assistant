@@ -107,8 +107,16 @@ def extract_docx(path: Path) -> list[PageText]:
     parts: list[str] = []
     for child in document.element.body.iterchildren():
         if isinstance(child, CT_P):
-            text = Paragraph(child, document).text.strip()
+            para = Paragraph(child, document)
+            text = para.text.strip()
             if text:
+                style_name = (para.style.name or "") if para.style else ""
+                heading_match = re.match(r"^Heading\s+([1-6])$", style_name, re.IGNORECASE)
+                if heading_match and not text.startswith("#"):
+                    level = int(heading_match.group(1))
+                    text = f"{'#' * level} {text}"
+                elif style_name.lower() == "title" and not text.startswith("#"):
+                    text = f"# {text}"
                 parts.append(text)
         elif isinstance(child, CT_Tbl):
             table = Table(child, document)

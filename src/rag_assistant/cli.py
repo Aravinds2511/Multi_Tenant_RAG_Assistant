@@ -5,7 +5,10 @@ import logging
 from pathlib import Path
 import sys
 
+from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
+from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
+from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
 
 
@@ -32,6 +35,40 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         type=Path,
         help="Path to a document file or directory.",
+    )
+
+    inspect_parser = subparsers.add_parser(
+        "inspect-chunks", help="Extract and inspect chunks for a document."
+    )
+    inspect_parser.add_argument(
+        "--doc",
+        required=True,
+        type=Path,
+        help="Path to a document or filename under corpus/.",
+    )
+    inspect_parser.add_argument(
+        "--strategy",
+        choices=["fixed", "structure"],
+        default=None,
+        help="Chunking strategy (default from settings).",
+    )
+    inspect_parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=None,
+        help="Target chunk size in tokens (default from settings).",
+    )
+    inspect_parser.add_argument(
+        "--overlap",
+        type=int,
+        default=None,
+        help="Token overlap for fixed/sub-split chunks (default from settings).",
+    )
+    inspect_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of chunks to print.",
     )
 
     return parser
@@ -65,8 +102,50 @@ def main(argv: list[str] | None = None) -> int:
             if res.status == "failed":
                 print(f"  [FAILED] {res.path}: {res.error}", file=sys.stderr)
             else:
-                print(f"  [{res.status.upper()}] {res.path} (id={res.document_id})")
+                print(
+                    f"  [{res.status.upper()}] {res.path} "
+                    f"(id={res.document_id}, chunks={res.chunk_count})"
+                )
         return 1 if summary.failed > 0 else 0
+
+    if args.command == "inspect-chunks":
+        doc_path: Path = args.doc
+        if not doc_path.exists():
+            matches = list(Path("corpus").rglob(doc_path.name))
+            if not matches:
+                print(f"Document not found: {doc_path}", file=sys.stderr)
+                return 1
+            doc_path = matches[0]
+
+        settings = get_settings()
+        cfg = ChunkingConfig(
+            strategy=args.strategy or settings.chunk_strategy,
+            chunk_size=args.chunk_size if args.chunk_size is not None else settings.chunk_size,
+            overlap=args.overlap if args.overlap is not None else settings.chunk_overlap,
+            tokenizer_model=settings.embedding_model,
+            version=settings.chunking_version,
+        )
+        extracted = extract_document(doc_path)
+        chunks = chunk_document(extracted, config=cfg)
+        display_chunks = chunks[: args.limit] if args.limit else chunks
+
+        print(
+            f"Document: {doc_path} | strategy={cfg.strategy} | "
+            f"chunk_size={cfg.chunk_size} | overlap={cfg.overlap} | total_chunks={len(chunks)}"
+        )
+        for chunk in display_chunks:
+            pages = (
+                f"p.{chunk.page_start}"
+                if chunk.page_start == chunk.page_end
+                else f"pp.{chunk.page_start}-{chunk.page_end}"
+            )
+            heading = chunk.section_heading or "<none>"
+            preview = chunk.content.replace("\n", " ")[:140]
+            print(
+                f"[{chunk.chunk_index}] tokens={chunk.token_count} chars={chunk.char_start}:{chunk.char_end} "
+                f"{pages} heading={heading!r}\n    {preview}"
+            )
+        return 0
 
     return 1
 

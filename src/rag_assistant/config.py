@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     llm_model: str = "llama3.1:8b"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     reranker_model: str = "BAAI/bge-reranker-base"
+    chunk_strategy: str = "structure"
+    chunk_size: int = 400
+    chunk_overlap: int = 60
+    chunking_version: str = "1.0"
 
 
 @lru_cache(maxsize=1)
