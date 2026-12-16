@@ -51,6 +51,8 @@ def search_hybrid(
     """Run permission-filtered vector + keyword search and fuse rankings with RRF."""
     if rrf_k <= 0:
         raise ValueError("rrf_k must be a positive integer.")
+    if candidate_k <= 0:
+        raise ValueError("candidate_k must be a positive integer.")
     if top_k <= 0 or not query.strip():
         if not tenant_id or not tenant_id.strip():
             raise ValueError("tenant_id is required for permission-aware search.")

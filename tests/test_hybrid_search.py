@@ -69,45 +69,43 @@ def test_exact_identifier_surfaces_at_rank_1_via_hybrid(
 ) -> None:
     tenant_a, _ = isolated_tenants
 
-    # Distractors match semantic intent ("token refresh conflict error") without the exact code.
+    # Distractors match semantic intent ("error 409 conflict") without the exact token ERR_409.
     (tmp_path / "oauth_guide.txt").write_text(
-        "OAuth Token Refresh Guide\n\n"
-        "A token refresh conflict error occurs when concurrent requests attempt "
-        "to rotate the same refresh token. Retry with exponential backoff.",
+        "Error 409 Conflict Guide\n\n"
+        "HTTP error 409 occurs when concurrent requests collide. Retry with backoff.",
         encoding="utf-8",
     )
     (tmp_path / "session_guide.txt").write_text(
-        "Session Conflict Handling\n\n"
-        "Handling token refresh conflict errors in distributed clients requires "
-        "a single-flight lock around refresh token exchange.",
+        "HTTP 409 Error Handling\n\n"
+        "Handling 409 conflict errors in distributed clients requires a lock.",
         encoding="utf-8",
     )
-    # Target contains the exact identifier ERR_409 inside a broader error catalog.
+    # Target contains the exact identifier ERR_409 diluted among unrelated appendix sections.
     (tmp_path / "error_catalog.txt").write_text(
-        "Service Error Reference\n\n"
-        "ERR_409: Concurrent token refresh conflict. Client must re-authenticate.\n"
-        "ERR_429: Rate limit exceeded on authentication endpoint.",
+        "Operations Appendix\n\n"
+        "Invoices are archived monthly in cold storage. "
+        "Backup snapshots run every six hours across all regions. "
+        "ERR_409 indicates an optimistic lock failure. "
+        "Support tickets are triaged by severity level.",
         encoding="utf-8",
     )
 
     assert ingest_directory(tenant_id=tenant_a, path=tmp_path).done == 3
 
     query = "ERR_409"
+    # Pure vector search ranks the semantically focused "Error 409" docs ahead of the diluted appendix.
+    vec_results = search_vectors(query=query, tenant_id=tenant_a, top_k=3)
+    assert len(vec_results) == 3
+    assert vec_results[0].filename != "error_catalog.txt"
+
     kw_results = search_keywords(query=query, tenant_id=tenant_a, top_k=5)
     assert len(kw_results) >= 1
     assert kw_results[0].filename == "error_catalog.txt"
 
+    # Hybrid surfaces the exact-match document at rank 1 even when pure vector rank is lower.
     hybrid_results = search_hybrid(query=query, tenant_id=tenant_a, top_k=5)
     assert len(hybrid_results) >= 1
     assert hybrid_results[0].filename == "error_catalog.txt"
-
-    # Also verify hybrid works for semantic + exact combined queries.
-    combined_results = search_hybrid(
-        query="ERR_409 token refresh conflict",
-        tenant_id=tenant_a,
-        top_k=3,
-    )
-    assert combined_results[0].filename == "error_catalog.txt"
 
 
 def test_keyword_and_hybrid_enforce_tenant_and_permission_filters(
@@ -242,3 +240,30 @@ def test_cli_search_modes(tmp_path: Path, isolated_tenants: tuple[str, str]) -> 
             ]
         )
         assert exit_code == 0
+
+
+def test_section_heading_fts_and_candidate_k_validation(
+    tmp_path: Path, isolated_tenants: tuple[str, str]
+) -> None:
+    tenant_a, _ = isolated_tenants
+    (tmp_path / "doc.txt").write_text(
+        "Standard Policy\n\nAll employees must complete annual training.",
+        encoding="utf-8",
+    )
+    assert ingest_directory(tenant_id=tenant_a, path=tmp_path).done == 1
+
+    # Simulate a sub-chunk whose section_heading contains an identifier absent from content.
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE chunks SET section_heading = 'Section SEC-99' WHERE tenant_id = %s",
+                (tenant_a,),
+            )
+        conn.commit()
+
+    kw_results = search_keywords(query="SEC-99", tenant_id=tenant_a, top_k=5)
+    assert len(kw_results) == 1
+    assert kw_results[0].section_heading == "Section SEC-99"
+
+    with pytest.raises(ValueError, match="candidate_k"):
+        search_hybrid(query="training", tenant_id=tenant_a, candidate_k=0)

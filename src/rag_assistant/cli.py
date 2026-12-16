@@ -93,7 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     search_parser = subparsers.add_parser(
-        "search", help="Run a vector similarity search over ingested chunks."
+        "search",
+        help="Search ingested chunks using hybrid (RRF), vector, or keyword (FTS) search.",
     )
     search_parser.add_argument(
         "--query",
