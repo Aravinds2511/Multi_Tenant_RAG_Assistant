@@ -9,6 +9,7 @@ import psycopg
 from rag_assistant.config import get_settings
 from rag_assistant.db import get_connection
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
+from rag_assistant.retrieval.permissions import build_permission_filters
 
 
 @dataclass(frozen=True)
@@ -41,22 +42,19 @@ def search_vectors(
     conn: psycopg.Connection | None = None,
 ) -> list[SearchResult]:
     """Search chunks by cosine similarity with mandatory tenant and permission pre-filtering."""
-    if not tenant_id or not tenant_id.strip():
-        raise ValueError("tenant_id is required for permission-aware search.")
     if top_k <= 0 or not query.strip():
+        if not tenant_id or not tenant_id.strip():
+            raise ValueError("tenant_id is required for permission-aware search.")
         return []
 
-    normalized_roles: list[str] | None = None
-    if user_roles is not None:
-        normalized_roles = [r.strip() for r in user_roles if r.strip()]
-        if not normalized_roles:
-            return []
-
-    normalized_classifications: list[str] | None = None
-    if allowed_classifications is not None:
-        normalized_classifications = [c.strip().lower() for c in allowed_classifications if c.strip()]
-        if not normalized_classifications:
-            return []
+    perm = build_permission_filters(
+        tenant_id=tenant_id,
+        user_roles=user_roles,
+        allowed_classifications=allowed_classifications,
+    )
+    if perm is None:
+        return []
+    perm_clauses, perm_params = perm
 
     settings = get_settings()
     active_embedder = embedder or get_embedder()
@@ -65,22 +63,11 @@ def search_vectors(
     query_vec = Vector(active_embedder.embed_query(query))
 
     where_clauses = [
-        "c.tenant_id = %s",
-        "d.status = 'done'",
+        *perm_clauses,
         "c.embedding IS NOT NULL",
         "c.embedding_model = %s",
     ]
-    params: list[Any] = [query_vec, tenant_id.strip(), active_embedder.model_name]
-
-    if normalized_roles is not None:
-        where_clauses.append("d.allowed_roles && %s::text[]")
-        params.append(normalized_roles)
-
-    if normalized_classifications is not None:
-        where_clauses.append("d.classification = ANY(%s::text[])")
-        params.append(normalized_classifications)
-
-    params.extend([query_vec, top_k])
+    params: list[Any] = [query_vec, *perm_params, active_embedder.model_name, query_vec, top_k]
 
     sql = f"""
         SELECT
@@ -106,12 +93,18 @@ def search_vectors(
         LIMIT %s
     """
 
-    def _run(active_conn: psycopg.Connection) -> list[SearchResult]:
+    def _execute(active_conn: psycopg.Connection) -> list[tuple[Any, ...]]:
         with active_conn.cursor() as cur:
-            if not active_conn.autocommit:
-                cur.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+            cur.execute("SET LOCAL hnsw.iterative_scan = strict_order")
             cur.execute(sql, params)
-            rows = cur.fetchall()
+            return cur.fetchall()
+
+    def _run(active_conn: psycopg.Connection) -> list[SearchResult]:
+        if active_conn.autocommit:
+            with active_conn.transaction():
+                rows = _execute(active_conn)
+        else:
+            rows = _execute(active_conn)
         return [
             SearchResult(
                 chunk_id=row[0],

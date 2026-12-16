@@ -191,3 +191,155 @@ def test_fail_closed_on_missing_tenant_or_empty_permissions(
 
     with pytest.raises(SystemExit):
         cli_main(["search", "--query", "anything"])
+
+
+def test_default_least_privilege_and_invalid_classification(
+    tmp_path: Path, isolated_tenants: tuple[str, str]
+) -> None:
+    tenant_a, _ = isolated_tenants
+    (tmp_path / "restricted.txt").write_text(
+        "Board Resolution\n\nRestricted executive compensation details.",
+        encoding="utf-8",
+    )
+    assert (
+        ingest_directory(
+            tenant_id=tenant_a,
+            path=tmp_path,
+            classification="restricted",
+            allowed_roles=["finance"],
+        ).done
+        == 1
+    )
+
+    # Omitting user_roles defaults to ['employee'], which cannot see 'finance'-only docs.
+    default_results = search_vectors(
+        query="executive compensation details",
+        tenant_id=tenant_a,
+        top_k=5,
+    )
+    assert default_results == []
+
+    with pytest.raises(ValueError, match="Invalid classification"):
+        search_vectors(
+            query="executive compensation details",
+            tenant_id=tenant_a,
+            user_roles=["finance"],
+            allowed_classifications=["confidental"],
+        )
+
+
+def test_role_normalization_idempotency_and_permission_updates(
+    tmp_path: Path, isolated_tenants: tuple[str, str]
+) -> None:
+    tenant_a, _ = isolated_tenants
+    doc = tmp_path / "policy.txt"
+    doc.write_text(
+        "Treasury Policy\n\nWire transfers require dual approval.",
+        encoding="utf-8",
+    )
+
+    first = ingest_directory(
+        tenant_id=tenant_a,
+        path=tmp_path,
+        classification="confidential",
+        allowed_roles=["Finance", "Employee", "finance"],
+    )
+    assert first.done == 1
+
+    # Reordered/cased differently but semantically identical -> skipped.
+    second = ingest_directory(
+        tenant_id=tenant_a,
+        path=tmp_path,
+        classification="confidential",
+        allowed_roles=["employee", "FINANCE"],
+    )
+    assert second.done == 0
+    assert second.skipped == 1
+
+    # Case-insensitive search works.
+    results = search_vectors(
+        query="dual approval wire transfer",
+        tenant_id=tenant_a,
+        user_roles=["FINANCE"],
+    )
+    assert len(results) == 1
+    assert results[0].allowed_roles == ("employee", "finance")
+
+    # Changing permissions on an unchanged file updates the DB.
+    updated = ingest_directory(
+        tenant_id=tenant_a,
+        path=tmp_path,
+        classification="restricted",
+        allowed_roles=["legal"],
+    )
+    assert updated.done == 1
+    assert (
+        search_vectors(
+            query="dual approval wire transfer",
+            tenant_id=tenant_a,
+            user_roles=["finance"],
+        )
+        == []
+    )
+    legal_results = search_vectors(
+        query="dual approval wire transfer",
+        tenant_id=tenant_a,
+        user_roles=["legal"],
+    )
+    assert len(legal_results) == 1
+    assert legal_results[0].classification == "restricted"
+
+
+def test_autocommit_connection_and_cli_permission_flags(
+    tmp_path: Path, isolated_tenants: tuple[str, str]
+) -> None:
+    tenant_a, _ = isolated_tenants
+    doc = tmp_path / "audit.txt"
+    doc.write_text(
+        "SOC2 Audit Evidence\n\nAccess reviews are conducted quarterly.",
+        encoding="utf-8",
+    )
+
+    assert (
+        cli_main(
+            [
+                "ingest",
+                "--tenant",
+                tenant_a,
+                "--path",
+                str(tmp_path),
+                "--classification",
+                "confidential",
+                "--role",
+                "security",
+            ]
+        )
+        == 0
+    )
+
+    with get_connection() as conn:
+        conn.autocommit = True
+        results = search_vectors(
+            query="quarterly access reviews",
+            tenant_id=tenant_a,
+            user_roles=["security"],
+            conn=conn,
+        )
+        assert len(results) == 1
+
+    assert (
+        cli_main(
+            [
+                "search",
+                "--tenant",
+                tenant_a,
+                "--query",
+                "quarterly access reviews",
+                "--role",
+                "security",
+                "--classification",
+                "confidential",
+            ]
+        )
+        == 0
+    )

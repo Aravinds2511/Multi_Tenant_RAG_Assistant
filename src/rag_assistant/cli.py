@@ -114,7 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         dest="roles",
         default=None,
-        help="Caller role for permission filtering (repeatable).",
+        help="Caller role for permission filtering (repeatable, default: employee).",
     )
     search_parser.add_argument(
         "--classification",

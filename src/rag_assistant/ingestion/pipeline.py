@@ -18,11 +18,13 @@ from rag_assistant.ingestion.chunking import (
 )
 from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
+from rag_assistant.retrieval.permissions import (
+    DEFAULT_ALLOWED_ROLES,
+    normalize_classification,
+    normalize_roles,
+)
 
 logger = logging.getLogger(__name__)
-
-VALID_CLASSIFICATIONS = ("public", "internal", "confidential", "restricted")
-DEFAULT_ALLOWED_ROLES = ("employee",)
 
 
 def _normalize_permissions(
@@ -30,16 +32,11 @@ def _normalize_permissions(
     allowed_roles: list[str] | None,
 ) -> tuple[str, list[str]]:
     """Validate document classification and normalize allowed role names."""
-    normalized_class = classification.strip().lower()
-    if normalized_class not in VALID_CLASSIFICATIONS:
-        raise ValueError(
-            f"Invalid classification {classification!r}; "
-            f"expected one of {', '.join(VALID_CLASSIFICATIONS)}"
-        )
+    normalized_class = normalize_classification(classification)
     if allowed_roles is None:
         roles = list(DEFAULT_ALLOWED_ROLES)
     else:
-        roles = [r.strip() for r in allowed_roles if r.strip()]
+        roles = normalize_roles(allowed_roles)
         if not roles:
             raise ValueError("allowed_roles must contain at least one non-empty role.")
     return normalized_class, roles
