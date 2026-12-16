@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 
+from pgvector import Vector
 import psycopg
 
 from rag_assistant.config import get_settings
@@ -16,11 +17,7 @@ from rag_assistant.ingestion.chunking import (
     chunk_document,
 )
 from rag_assistant.ingestion.extractors import extract_document
-from rag_assistant.retrieval.embeddings import (
-    Embedder,
-    format_vector_literal,
-    get_embedder,
-)
+from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +61,7 @@ def ingest_file(
     chunk_config: ChunkingConfig | None = None,
     encoder: TokenEncoder | None = None,
     embedder: Embedder | None = None,
+    force: bool = False,
 ) -> IngestFileResult:
     """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
     resolved = file_path.resolve()
@@ -83,8 +81,16 @@ def ingest_file(
         )
 
     with conn.cursor() as cur:
-        cur.execute(
+        conflict_where = (
+            ""
+            if force
+            else """
+            WHERE documents.status IS DISTINCT FROM 'done'
+               OR documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
             """
+        )
+        cur.execute(
+            f"""
             INSERT INTO documents (
                 tenant_id, source_uri, filename, file_type, content_hash, status
             )
@@ -96,8 +102,7 @@ def ingest_file(
                 status = 'processing',
                 error_message = NULL,
                 updated_at = now()
-            WHERE documents.status IS DISTINCT FROM 'done'
-               OR documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+            {conflict_where}
             RETURNING id
             """,
             (tenant_id, source_uri, filename, file_type, content_hash),
@@ -166,6 +171,7 @@ def ingest_file(
             model_name=settings.embedding_model,
             model_version=settings.embedding_version,
         )
+        active_embedder.validate_dimensions(settings.embedding_dimensions)
         embeddings = (
             active_embedder.embed_texts([chunk.content for chunk in chunks])
             if chunks
@@ -205,7 +211,7 @@ def ingest_file(
                         embedding_model,
                         embedding_version
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::vector, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s)
                     """,
                     [
                         (
@@ -220,7 +226,7 @@ def ingest_file(
                             chunk.char_start,
                             chunk.char_end,
                             json.dumps(chunk.metadata),
-                            format_vector_literal(vec),
+                            Vector(vec),
                             active_embedder.model_name,
                             active_embedder.model_version,
                         )
@@ -288,6 +294,7 @@ def ingest_directory(
     chunk_config: ChunkingConfig | None = None,
     encoder: TokenEncoder | None = None,
     embedder: Embedder | None = None,
+    force: bool = False,
 ) -> IngestSummary:
     """Ingest all files in a directory (or a single file) for a tenant."""
     if not path.exists():
@@ -310,6 +317,7 @@ def ingest_directory(
                 chunk_config=chunk_config,
                 encoder=encoder,
                 embedder=embedder,
+                force=force,
             )
             summary.total += 1
             summary.results.append(result)

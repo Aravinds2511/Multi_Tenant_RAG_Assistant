@@ -3,14 +3,12 @@
 from dataclasses import dataclass
 from typing import Any
 
+from pgvector import Vector
 import psycopg
 
+from rag_assistant.config import get_settings
 from rag_assistant.db import get_connection
-from rag_assistant.retrieval.embeddings import (
-    Embedder,
-    format_vector_literal,
-    get_embedder,
-)
+from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 
 
 @dataclass(frozen=True)
@@ -42,17 +40,24 @@ def search_vectors(
     if top_k <= 0 or not query.strip():
         return []
 
+    settings = get_settings()
     active_embedder = embedder or get_embedder()
-    query_literal = format_vector_literal(active_embedder.embed_query(query))
+    active_embedder.validate_dimensions(settings.embedding_dimensions)
 
-    where_clauses = ["d.status = 'done'", "c.embedding IS NOT NULL"]
-    params: list[Any] = [query_literal]
+    query_vec = Vector(active_embedder.embed_query(query))
+
+    where_clauses = [
+        "d.status = 'done'",
+        "c.embedding IS NOT NULL",
+        "c.embedding_model = %s",
+    ]
+    params: list[Any] = [query_vec, active_embedder.model_name]
 
     if tenant_id is not None:
         where_clauses.append("c.tenant_id = %s")
         params.append(tenant_id)
 
-    params.extend([query_literal, top_k])
+    params.extend([query_vec, top_k])
 
     sql = f"""
         SELECT
@@ -62,7 +67,7 @@ def search_vectors(
             d.filename,
             c.chunk_index,
             c.content,
-            1.0 - (c.embedding <=> %s::vector) AS score,
+            1.0 - (c.embedding <=> %s) AS score,
             c.page_start,
             c.page_end,
             c.section_heading,
@@ -72,7 +77,7 @@ def search_vectors(
           ON d.id = c.document_id
          AND d.tenant_id = c.tenant_id
         WHERE {' AND '.join(where_clauses)}
-        ORDER BY c.embedding <=> %s::vector ASC
+        ORDER BY c.embedding <=> %s ASC
         LIMIT %s
     """
 
@@ -88,7 +93,7 @@ def search_vectors(
                 filename=row[3],
                 chunk_index=row[4],
                 content=row[5],
-                score=float(row[6]),
+                score=max(0.0, min(1.0, float(row[6]))),
                 page_start=row[7],
                 page_end=row[8],
                 section_heading=row[9],

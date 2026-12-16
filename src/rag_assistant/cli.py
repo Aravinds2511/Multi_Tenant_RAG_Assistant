@@ -37,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Path to a document file or directory.",
     )
+    ingest_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-process and re-embed files even if already ingested with the same hash.",
+    )
 
     inspect_parser = subparsers.add_parser(
         "inspect-chunks", help="Extract and inspect chunks for a document."
@@ -114,7 +119,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ingest":
         apply_migrations()
-        summary = ingest_directory(tenant_id=args.tenant, path=args.path)
+        summary = ingest_directory(
+            tenant_id=args.tenant,
+            path=args.path,
+            force=args.force,
+        )
         print(
             f"Tenant '{summary.tenant_id}': total={summary.total}, "
             f"done={summary.done}, skipped={summary.skipped}, failed={summary.failed}"
