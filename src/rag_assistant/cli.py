@@ -10,6 +10,8 @@ from rag_assistant.db import apply_migrations
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
 from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
+from rag_assistant.retrieval.hybrid import search_hybrid
+from rag_assistant.retrieval.keyword_search import search_keywords
 from rag_assistant.retrieval.vector_search import search_vectors
 
 
@@ -108,6 +110,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=5,
         help="Number of top matching chunks to return (default: 5).",
+    )
+    search_parser.add_argument(
+        "--mode",
+        choices=["vector", "keyword", "hybrid"],
+        default="hybrid",
+        help="Search mode: vector, keyword (FTS), or hybrid (RRF, default).",
+    )
+    search_parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=20,
+        help="Per-retriever candidate count for hybrid RRF fusion (default: 20).",
     )
     search_parser.add_argument(
         "--role",
@@ -210,13 +224,31 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "search":
         apply_migrations()
-        results = search_vectors(
-            query=args.query,
-            tenant_id=args.tenant,
-            top_k=args.top_k,
-            user_roles=args.roles,
-            allowed_classifications=args.classifications,
-        )
+        if args.mode == "vector":
+            results = search_vectors(
+                query=args.query,
+                tenant_id=args.tenant,
+                top_k=args.top_k,
+                user_roles=args.roles,
+                allowed_classifications=args.classifications,
+            )
+        elif args.mode == "keyword":
+            results = search_keywords(
+                query=args.query,
+                tenant_id=args.tenant,
+                top_k=args.top_k,
+                user_roles=args.roles,
+                allowed_classifications=args.classifications,
+            )
+        else:
+            results = search_hybrid(
+                query=args.query,
+                tenant_id=args.tenant,
+                top_k=args.top_k,
+                candidate_k=args.candidate_k,
+                user_roles=args.roles,
+                allowed_classifications=args.classifications,
+            )
         if not results:
             print("No matching chunks found.")
             return 0
