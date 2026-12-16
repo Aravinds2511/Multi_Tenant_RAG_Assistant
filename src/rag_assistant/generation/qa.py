@@ -15,11 +15,11 @@ from rag_assistant.generation.prompts import (
     build_user_prompt,
 )
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
-from rag_assistant.retrieval.hybrid import search_hybrid
+from rag_assistant.retrieval.hybrid import reciprocal_rank_fusion
 from rag_assistant.retrieval.keyword_search import search_keywords
 from rag_assistant.retrieval.vector_search import SearchResult, search_vectors
 
-_CITATION_PATTERN = re.compile(r"\[chunk:(\d+)\]")
+_CITATION_PATTERN = re.compile(r"\[chunk:\s*(\d+)\]")
 
 
 @dataclass(frozen=True)
@@ -88,14 +88,15 @@ def _extract_and_validate_citations(
                         snippet=_make_snippet(res.content),
                     )
                 )
-            return match.group(0)
+            return f"[chunk:{cid}]"
         if cid not in seen_invalid:
             seen_invalid.add(cid)
             invalid_ids.append(cid)
         return ""
 
     cleaned = _CITATION_PATTERN.sub(_replace, answer)
-    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+([.,;!?])", r"\1", cleaned).strip()
     return cleaned, tuple(valid_citations), tuple(invalid_ids)
 
 
@@ -135,27 +136,29 @@ def _retrieve_with_gate(
         return results, None
 
     if mode == "hybrid":
-        results = search_hybrid(
+        if candidate_k <= 0:
+            raise ValueError("candidate_k must be a positive integer.")
+        fetch_k = max(candidate_k, top_k)
+        vec_results = search_vectors(
             query=question,
             tenant_id=tenant_id,
-            top_k=top_k,
-            candidate_k=candidate_k,
+            top_k=fetch_k,
             user_roles=user_roles,
             allowed_classifications=allowed_classifications,
             embedder=embedder,
             conn=conn,
         )
+        kw_results = search_keywords(
+            query=question,
+            tenant_id=tenant_id,
+            top_k=fetch_k,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            conn=conn,
+        )
+        results = reciprocal_rank_fusion(vec_results, kw_results, top_k=top_k)
         # Hybrid scores are RRF values (~0.01-0.03), so gate on top vector cosine similarity.
-        vec_top = search_vectors(
-            query=question,
-            tenant_id=tenant_id,
-            top_k=1,
-            user_roles=user_roles,
-            allowed_classifications=allowed_classifications,
-            embedder=embedder,
-            conn=conn,
-        )
-        gate_score = vec_top[0].score if vec_top else 0.0
+        gate_score = vec_results[0].score if vec_results else 0.0
         return results, gate_score
 
     raise ValueError(f"Unsupported retrieval mode: {mode!r}")

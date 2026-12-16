@@ -115,14 +115,15 @@ class GeminiClient:
     def generate(self, system_prompt: str, user_prompt: str) -> str:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={self.api_key}"
+            f"{self.model}:generateContent"
         )
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"temperature": 0.0},
         }
-        data = _post_json(url, payload, timeout_seconds=self.timeout_seconds)
+        headers = {"x-goog-api-key": self.api_key}
+        data = _post_json(url, payload, headers=headers, timeout_seconds=self.timeout_seconds)
         try:
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))

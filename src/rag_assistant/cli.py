@@ -8,6 +8,7 @@ import sys
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
 from rag_assistant.evaluation.runner import run_evaluation
+from rag_assistant.generation.llm_client import LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
 from rag_assistant.ingestion.extractors import extract_document
@@ -377,16 +378,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ask":
         apply_migrations()
-        response = answer_question(
-            question=args.question,
-            tenant_id=args.tenant,
-            top_k=args.top_k,
-            candidate_k=args.candidate_k,
-            mode=args.mode,
-            user_roles=args.roles,
-            allowed_classifications=args.classifications,
-            abstention_threshold=args.threshold,
-        )
+        try:
+            response = answer_question(
+                question=args.question,
+                tenant_id=args.tenant,
+                top_k=args.top_k,
+                candidate_k=args.candidate_k,
+                mode=args.mode,
+                user_roles=args.roles,
+                allowed_classifications=args.classifications,
+                abstention_threshold=args.threshold,
+            )
+        except (LLMError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         print(response.answer)
         if response.abstained:
             print(f"[abstained=True, retrieved={response.retrieved_count}]")

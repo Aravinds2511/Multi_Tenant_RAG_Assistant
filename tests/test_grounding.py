@@ -80,7 +80,7 @@ def test_format_evidence_escapes_xml_breakout() -> None:
 
 def test_citation_verification_strips_hallucinated_ids() -> None:
     res = _sample_result(chunk_id=12)
-    fake_llm = FakeLLMClient("Meals are capped at $50 [chunk:12] and flights at $900 [chunk:999].")
+    fake_llm = FakeLLMClient("Meals are capped at $50 [chunk: 12] and flights at $900 [chunk:999].")
     qa = generate_grounded_answer(
         question="What is the meal limit?",
         results=[res],
@@ -92,6 +92,7 @@ def test_citation_verification_strips_hallucinated_ids() -> None:
     assert not qa.abstained
     assert "[chunk:12]" in qa.answer
     assert "[chunk:999]" not in qa.answer
+    assert "at $900." in qa.answer
     assert [c.chunk_id for c in qa.citations] == [12]
     assert qa.invalid_citation_ids == (999,)
 
@@ -219,3 +220,101 @@ def test_end_to_end_retrieval_and_injection_isolation(tmp_path: Path) -> None:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM documents WHERE tenant_id = %s", (tenant,))
             conn.commit()
+
+
+def test_http_llm_clients_and_gemini_header_security(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+    from rag_assistant.generation.llm_client import LLMError
+
+    captured: list[tuple[str, dict[str, str], dict[str, object]]] = []
+
+    class _FakeResp:
+        def __init__(self, payload: dict[str, object]) -> None:
+            self._body = json.dumps(payload).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self) -> "_FakeResp":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: float = 60.0) -> _FakeResp:
+        headers = {k.lower(): v for k, v in req.header_items()}
+        body = json.loads(req.data.decode("utf-8"))
+        captured.append((req.full_url, headers, body))
+        if req.full_url.endswith("/api/chat"):
+            return _FakeResp({"message": {"content": "ollama ok"}})
+        if req.full_url.endswith("/chat/completions"):
+            return _FakeResp({"choices": [{"message": {"content": "openai ok"}}]})
+        return _FakeResp({"candidates": [{"content": {"parts": [{"text": "gemini ok"}]}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    assert OllamaClient(model="llama3.1:8b").generate("sys", "usr") == "ollama ok"
+    assert OpenAIClient(model="gpt-4o-mini", api_key="sk-secret").generate("sys", "usr") == "openai ok"
+    assert GeminiClient(model="gemini-2.5-flash", api_key="gem-secret").generate("sys", "usr") == "gemini ok"
+
+    gemini_url, gemini_headers, _ = captured[2]
+    assert "gem-secret" not in gemini_url
+    assert gemini_headers["x-goog-api-key"] == "gem-secret"
+
+    def _failing_urlopen(req: urllib.request.Request, timeout: float = 60.0) -> object:
+        raise urllib.error.HTTPError(
+            req.full_url, 500, "Server Error", {}, io.BytesIO(b"upstream failure")
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _failing_urlopen)
+    with pytest.raises(LLMError) as exc_info:
+        GeminiClient(model="gemini-2.5-flash", api_key="gem-secret").generate("sys", "usr")
+    assert "gem-secret" not in str(exc_info.value)
+
+
+def test_cli_ask_success_and_error_handling(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from rag_assistant.cli import main as cli_main
+    from rag_assistant.generation.llm_client import LLMError
+    from rag_assistant.generation.qa import Citation, QAResponse
+
+    monkeypatch.setattr("rag_assistant.cli.apply_migrations", lambda: [])
+    monkeypatch.setattr(
+        "rag_assistant.cli.answer_question",
+        lambda **kwargs: QAResponse(
+            question=kwargs["question"],
+            tenant_id=kwargs["tenant_id"],
+            answer="Limit is $50 [chunk:12].",
+            citations=(
+                Citation(
+                    chunk_id=12,
+                    filename="policy.txt",
+                    page_start=1,
+                    page_end=1,
+                    score=0.9,
+                    snippet="Limit is $50.",
+                ),
+            ),
+            abstained=False,
+            retrieval_mode="hybrid",
+            retrieved_count=1,
+        ),
+    )
+
+    exit_code = cli_main(["ask", "--tenant", "alpha", "What is the meal limit?"])
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "Limit is $50 [chunk:12]." in out
+    assert "[chunk:12] policy.txt (p.1, score=0.9000)" in out
+
+    def _raise_llm_error(**kwargs: object) -> QAResponse:
+        raise LLMError("Ollama unreachable")
+
+    monkeypatch.setattr("rag_assistant.cli.answer_question", _raise_llm_error)
+    err_code = cli_main(["ask", "--tenant", "alpha", "What is the meal limit?"])
+    assert err_code == 1
+    assert "Error: Ollama unreachable" in capsys.readouterr().err
