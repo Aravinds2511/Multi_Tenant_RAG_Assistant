@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from pgvector.psycopg import register_vector
 import psycopg
 
 from rag_assistant.config import get_settings
@@ -11,11 +12,21 @@ from rag_assistant.config import get_settings
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 
 
+def _try_register_vector(conn: psycopg.Connection) -> None:
+    """Register pgvector type adapters if the vector extension is installed."""
+    try:
+        register_vector(conn)
+    except psycopg.ProgrammingError:
+        # Happens on a fresh DB before 003_pgvector.sql creates the vector extension.
+        conn.rollback()
+
+
 @contextmanager
 def get_connection(database_url: str | None = None) -> Iterator[psycopg.Connection]:
-    """Yield a psycopg connection and close it on exit."""
+    """Yield a psycopg connection with pgvector registered and close it on exit."""
     url = database_url or get_settings().database_url
     with psycopg.connect(url) as conn:
+        _try_register_vector(conn)
         yield conn
 
 

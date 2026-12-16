@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_version: str = "1.0"
     reranker_model: str = "BAAI/bge-reranker-base"
     chunk_strategy: str = "structure"
     chunk_size: int = 400

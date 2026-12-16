@@ -16,6 +16,11 @@ from rag_assistant.ingestion.chunking import (
     chunk_document,
 )
 from rag_assistant.ingestion.extractors import extract_document
+from rag_assistant.retrieval.embeddings import (
+    Embedder,
+    format_vector_literal,
+    get_embedder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,7 @@ def ingest_file(
     file_path: Path,
     chunk_config: ChunkingConfig | None = None,
     encoder: TokenEncoder | None = None,
+    embedder: Embedder | None = None,
 ) -> IngestFileResult:
     """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
     resolved = file_path.resolve()
@@ -156,11 +162,25 @@ def ingest_file(
             version=settings.chunking_version,
         )
         chunks = chunk_document(extracted, config=cfg, encoder=encoder)
+        active_embedder = embedder or get_embedder(
+            model_name=settings.embedding_model,
+            model_version=settings.embedding_version,
+        )
+        embeddings = (
+            active_embedder.embed_texts([chunk.content for chunk in chunks])
+            if chunks
+            else []
+        )
         doc_metadata = {
             **extracted.metadata,
             "chunking": {
                 **cfg.to_metadata(),
                 "chunk_count": len(chunks),
+            },
+            "embedding": {
+                "model": active_embedder.model_name,
+                "version": active_embedder.model_version,
+                "dimensions": active_embedder.dimensions,
             },
         }
 
@@ -180,9 +200,12 @@ def ingest_file(
                         section_heading,
                         char_start,
                         char_end,
-                        metadata_json
+                        metadata_json,
+                        embedding,
+                        embedding_model,
+                        embedding_version
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::vector, %s, %s)
                     """,
                     [
                         (
@@ -197,8 +220,11 @@ def ingest_file(
                             chunk.char_start,
                             chunk.char_end,
                             json.dumps(chunk.metadata),
+                            format_vector_literal(vec),
+                            active_embedder.model_name,
+                            active_embedder.model_version,
                         )
-                        for chunk in chunks
+                        for chunk, vec in zip(chunks, embeddings, strict=True)
                     ],
                 )
             cur.execute(
@@ -261,6 +287,7 @@ def ingest_directory(
     database_url: str | None = None,
     chunk_config: ChunkingConfig | None = None,
     encoder: TokenEncoder | None = None,
+    embedder: Embedder | None = None,
 ) -> IngestSummary:
     """Ingest all files in a directory (or a single file) for a tenant."""
     if not path.exists():
@@ -282,6 +309,7 @@ def ingest_directory(
                 file_path,
                 chunk_config=chunk_config,
                 encoder=encoder,
+                embedder=embedder,
             )
             summary.total += 1
             summary.results.append(result)

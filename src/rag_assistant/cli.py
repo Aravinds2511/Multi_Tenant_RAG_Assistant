@@ -10,6 +10,7 @@ from rag_assistant.db import apply_migrations
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
 from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
+from rag_assistant.retrieval.vector_search import search_vectors
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -69,6 +70,26 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Maximum number of chunks to print.",
+    )
+
+    search_parser = subparsers.add_parser(
+        "search", help="Run a vector similarity search over ingested chunks."
+    )
+    search_parser.add_argument(
+        "--query",
+        required=True,
+        help="Search query text.",
+    )
+    search_parser.add_argument(
+        "--tenant",
+        default=None,
+        help="Optional tenant identifier to filter results.",
+    )
+    search_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=5,
+        help="Number of top matching chunks to return (default: 5).",
     )
 
     return parser
@@ -145,6 +166,32 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"[{chunk.chunk_index}] tokens={chunk.token_count} chars={chunk.char_start}:{chunk.char_end} "
                 f"{pages} heading={heading!r}\n    {preview}"
+            )
+        return 0
+
+    if args.command == "search":
+        apply_migrations()
+        results = search_vectors(
+            query=args.query,
+            tenant_id=args.tenant,
+            top_k=args.top_k,
+        )
+        if not results:
+            print("No matching chunks found.")
+            return 0
+        for rank, res in enumerate(results, start=1):
+            if res.page_start is None:
+                pages = "p.?"
+            elif res.page_start == res.page_end:
+                pages = f"p.{res.page_start}"
+            else:
+                pages = f"pp.{res.page_start}-{res.page_end}"
+            heading = res.section_heading or "<none>"
+            preview = res.content.replace("\n", " ")[:160]
+            print(
+                f"{rank}. score={res.score:.4f} chunk_id={res.chunk_id} "
+                f"tenant={res.tenant_id} file={res.filename} {pages} heading={heading!r}\n"
+                f"   {preview}"
             )
         return 0
 
