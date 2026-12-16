@@ -8,6 +8,7 @@ import sys
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
 from rag_assistant.evaluation.runner import run_evaluation
+from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
 from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
@@ -177,6 +178,52 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ground-truth matching mode: chunk_id (default) or source.",
     )
 
+    ask_parser = subparsers.add_parser(
+        "ask",
+        help="Ask a grounded question with citations and abstention.",
+    )
+    ask_parser.add_argument("question", help="User question to answer.")
+    ask_parser.add_argument("--tenant", required=True, help="Tenant identifier.")
+    ask_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=5,
+        help="Number of retrieved evidence chunks (default: 5).",
+    )
+    ask_parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=20,
+        help="Per-retriever candidate count for hybrid RRF (default: 20).",
+    )
+    ask_parser.add_argument(
+        "--mode",
+        choices=["hybrid", "vector", "keyword"],
+        default="hybrid",
+        help="Retrieval mode (default: hybrid).",
+    )
+    ask_parser.add_argument(
+        "--role",
+        action="append",
+        dest="roles",
+        default=None,
+        help="Caller role for permission filtering (repeatable, default: employee).",
+    )
+    ask_parser.add_argument(
+        "--classification",
+        action="append",
+        dest="classifications",
+        choices=["public", "internal", "confidential", "restricted"],
+        default=None,
+        help="Allowed document classification filter (repeatable).",
+    )
+    ask_parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Override abstention similarity threshold.",
+    )
+
     return parser
 
 
@@ -326,6 +373,36 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"  {mode:7s} -> {formatted}")
         print(f"Report saved to {args.out}")
+        return 0
+
+    if args.command == "ask":
+        apply_migrations()
+        response = answer_question(
+            question=args.question,
+            tenant_id=args.tenant,
+            top_k=args.top_k,
+            candidate_k=args.candidate_k,
+            mode=args.mode,
+            user_roles=args.roles,
+            allowed_classifications=args.classifications,
+            abstention_threshold=args.threshold,
+        )
+        print(response.answer)
+        if response.abstained:
+            print(f"[abstained=True, retrieved={response.retrieved_count}]")
+        else:
+            print("\nCitations:")
+            for cit in response.citations:
+                if cit.page_start is None:
+                    pages = "p.?"
+                elif cit.page_start == cit.page_end:
+                    pages = f"p.{cit.page_start}"
+                else:
+                    pages = f"pp.{cit.page_start}-{cit.page_end}"
+                print(
+                    f"  [chunk:{cit.chunk_id}] {cit.filename} ({pages}, score={cit.score:.4f}): "
+                    f"{cit.snippet}"
+                )
         return 0
 
     return 1

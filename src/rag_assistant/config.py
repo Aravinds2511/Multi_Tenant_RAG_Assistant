@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://rag:rag_password@localhost:5432/rag_assistant"
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
+    ollama_base_url: str = "http://localhost:11434"
+    llm_api_key: str | None = None
+    llm_base_url: str | None = None
+    llm_timeout_seconds: float = 60.0
+    abstention_threshold: float = 0.55
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_version: str = "1.0"
     embedding_dimensions: int = 384

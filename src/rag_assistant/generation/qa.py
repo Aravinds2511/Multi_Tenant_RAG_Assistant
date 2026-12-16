@@ -1,0 +1,281 @@
+"""Grounded question answering with citation verification and two-layer abstention."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+import re
+
+import psycopg
+
+from rag_assistant.config import get_settings
+from rag_assistant.db import get_connection
+from rag_assistant.generation.llm_client import LLMClient, get_llm_client
+from rag_assistant.generation.prompts import (
+    ABSTENTION_ANSWER,
+    SYSTEM_PROMPT,
+    build_user_prompt,
+)
+from rag_assistant.retrieval.embeddings import Embedder, get_embedder
+from rag_assistant.retrieval.hybrid import search_hybrid
+from rag_assistant.retrieval.keyword_search import search_keywords
+from rag_assistant.retrieval.vector_search import SearchResult, search_vectors
+
+_CITATION_PATTERN = re.compile(r"\[chunk:(\d+)\]")
+
+
+@dataclass(frozen=True)
+class Citation:
+    """Verified citation pointing back to a retrieved chunk."""
+
+    chunk_id: int
+    filename: str
+    page_start: int | None
+    page_end: int | None
+    score: float
+    snippet: str
+
+
+@dataclass(frozen=True)
+class QAResponse:
+    """Structured grounded QA output."""
+
+    question: str
+    tenant_id: str
+    answer: str
+    citations: tuple[Citation, ...]
+    abstained: bool
+    retrieval_mode: str
+    retrieved_count: int
+    invalid_citation_ids: tuple[int, ...] = ()
+
+
+def _make_snippet(content: str, max_chars: int = 200) -> str:
+    collapsed = " ".join(content.split())
+    if len(collapsed) <= max_chars:
+        return collapsed
+    return collapsed[: max_chars - 3].rstrip() + "..."
+
+
+def _is_abstention_text(answer: str) -> bool:
+    normalized = answer.strip().lower()
+    if not normalized:
+        return True
+    return ABSTENTION_ANSWER.lower() in normalized
+
+
+def _extract_and_validate_citations(
+    answer: str,
+    results_by_id: dict[int, SearchResult],
+) -> tuple[str, tuple[Citation, ...], tuple[int, ...]]:
+    """Validate [chunk:<id>] references against retrieved chunks and strip invalid IDs."""
+    valid_citations: list[Citation] = []
+    seen_valid: set[int] = set()
+    invalid_ids: list[int] = []
+    seen_invalid: set[int] = set()
+
+    def _replace(match: re.Match[str]) -> str:
+        cid = int(match.group(1))
+        if cid in results_by_id:
+            if cid not in seen_valid:
+                seen_valid.add(cid)
+                res = results_by_id[cid]
+                valid_citations.append(
+                    Citation(
+                        chunk_id=res.chunk_id,
+                        filename=res.filename,
+                        page_start=res.page_start,
+                        page_end=res.page_end,
+                        score=res.score,
+                        snippet=_make_snippet(res.content),
+                    )
+                )
+            return match.group(0)
+        if cid not in seen_invalid:
+            seen_invalid.add(cid)
+            invalid_ids.append(cid)
+        return ""
+
+    cleaned = _CITATION_PATTERN.sub(_replace, answer)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+    return cleaned, tuple(valid_citations), tuple(invalid_ids)
+
+
+def _retrieve_with_gate(
+    question: str,
+    tenant_id: str,
+    mode: str,
+    top_k: int,
+    candidate_k: int,
+    user_roles: list[str] | None,
+    allowed_classifications: list[str] | None,
+    embedder: Embedder | None,
+    conn: psycopg.Connection,
+) -> tuple[list[SearchResult], float | None]:
+    if mode == "vector":
+        results = search_vectors(
+            query=question,
+            tenant_id=tenant_id,
+            top_k=top_k,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            embedder=embedder,
+            conn=conn,
+        )
+        gate_score = max((r.score for r in results), default=0.0)
+        return results, gate_score
+
+    if mode == "keyword":
+        results = search_keywords(
+            query=question,
+            tenant_id=tenant_id,
+            top_k=top_k,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            conn=conn,
+        )
+        return results, None
+
+    if mode == "hybrid":
+        results = search_hybrid(
+            query=question,
+            tenant_id=tenant_id,
+            top_k=top_k,
+            candidate_k=candidate_k,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            embedder=embedder,
+            conn=conn,
+        )
+        # Hybrid scores are RRF values (~0.01-0.03), so gate on top vector cosine similarity.
+        vec_top = search_vectors(
+            query=question,
+            tenant_id=tenant_id,
+            top_k=1,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            embedder=embedder,
+            conn=conn,
+        )
+        gate_score = vec_top[0].score if vec_top else 0.0
+        return results, gate_score
+
+    raise ValueError(f"Unsupported retrieval mode: {mode!r}")
+
+
+def generate_grounded_answer(
+    question: str,
+    results: Sequence[SearchResult],
+    tenant_id: str,
+    llm_client: LLMClient,
+    retrieval_mode: str = "hybrid",
+    gate_score: float | None = None,
+    abstention_threshold: float = 0.55,
+    require_citations: bool = True,
+) -> QAResponse:
+    """Run two-layer abstention, LLM generation, and citation verification on retrieved chunks."""
+    if not results or (gate_score is not None and gate_score < abstention_threshold):
+        return QAResponse(
+            question=question,
+            tenant_id=tenant_id,
+            answer=ABSTENTION_ANSWER,
+            citations=(),
+            abstained=True,
+            retrieval_mode=retrieval_mode,
+            retrieved_count=len(results),
+        )
+
+    user_prompt = build_user_prompt(question=question, results=results)
+    raw_answer = llm_client.generate(SYSTEM_PROMPT, user_prompt)
+
+    if _is_abstention_text(raw_answer):
+        return QAResponse(
+            question=question,
+            tenant_id=tenant_id,
+            answer=ABSTENTION_ANSWER,
+            citations=(),
+            abstained=True,
+            retrieval_mode=retrieval_mode,
+            retrieved_count=len(results),
+        )
+
+    results_by_id = {r.chunk_id: r for r in results}
+    cleaned_answer, citations, invalid_ids = _extract_and_validate_citations(
+        raw_answer, results_by_id
+    )
+
+    if require_citations and not citations:
+        return QAResponse(
+            question=question,
+            tenant_id=tenant_id,
+            answer=ABSTENTION_ANSWER,
+            citations=(),
+            abstained=True,
+            retrieval_mode=retrieval_mode,
+            retrieved_count=len(results),
+            invalid_citation_ids=invalid_ids,
+        )
+
+    return QAResponse(
+        question=question,
+        tenant_id=tenant_id,
+        answer=cleaned_answer,
+        citations=citations,
+        abstained=False,
+        retrieval_mode=retrieval_mode,
+        retrieved_count=len(results),
+        invalid_citation_ids=invalid_ids,
+    )
+
+
+def answer_question(
+    question: str,
+    tenant_id: str,
+    top_k: int = 5,
+    candidate_k: int = 20,
+    mode: str = "hybrid",
+    user_roles: list[str] | None = None,
+    allowed_classifications: list[str] | None = None,
+    abstention_threshold: float | None = None,
+    require_citations: bool = True,
+    database_url: str | None = None,
+    embedder: Embedder | None = None,
+    llm_client: LLMClient | None = None,
+    conn: psycopg.Connection | None = None,
+) -> QAResponse:
+    """Retrieve permission-filtered chunks and generate a grounded, cited answer."""
+    settings = get_settings()
+    threshold = (
+        settings.abstention_threshold
+        if abstention_threshold is None
+        else abstention_threshold
+    )
+    active_llm = llm_client or get_llm_client(settings)
+    active_embedder = embedder or (None if mode == "keyword" else get_embedder())
+
+    def _run(active_conn: psycopg.Connection) -> QAResponse:
+        results, gate_score = _retrieve_with_gate(
+            question=question,
+            tenant_id=tenant_id,
+            mode=mode,
+            top_k=top_k,
+            candidate_k=candidate_k,
+            user_roles=user_roles,
+            allowed_classifications=allowed_classifications,
+            embedder=active_embedder,
+            conn=active_conn,
+        )
+        return generate_grounded_answer(
+            question=question,
+            results=results,
+            tenant_id=tenant_id,
+            llm_client=active_llm,
+            retrieval_mode=mode,
+            gate_score=gate_score,
+            abstention_threshold=threshold,
+            require_citations=require_citations,
+        )
+
+    if conn is not None:
+        return _run(conn)
+
+    with get_connection(database_url) as managed_conn:
+        return _run(managed_conn)

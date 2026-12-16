@@ -1,0 +1,162 @@
+"""Provider-agnostic LLM client adapters for Ollama, OpenAI, and Gemini."""
+
+from dataclasses import dataclass
+import json
+from typing import Any, Protocol
+import urllib.error
+import urllib.request
+
+from rag_assistant.config import Settings, get_settings
+
+
+class LLMError(RuntimeError):
+    """Raised when an LLM provider request fails or returns an invalid payload."""
+
+
+class LLMClient(Protocol):
+    """Protocol for chat-based LLM generation."""
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        """Generate a completion given a system prompt and user prompt."""
+        ...
+
+
+def _post_json(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str] | None = None,
+    timeout_seconds: float = 60.0,
+) -> dict[str, Any]:
+    body = json.dumps(payload).encode("utf-8")
+    req_headers = {"Content-Type": "application/json", **(headers or {})}
+    req = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+            raw = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise LLMError(f"LLM HTTP {exc.code} from {url}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise LLMError(f"Failed to reach LLM endpoint {url}: {exc.reason}") from exc
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"Invalid JSON response from {url}: {raw[:200]}") from exc
+    if not isinstance(parsed, dict):
+        raise LLMError(f"Unexpected non-object JSON response from {url}")
+    return parsed
+
+
+@dataclass(frozen=True)
+class OllamaClient:
+    """Local Ollama /api/chat client."""
+
+    model: str = "llama3.1:8b"
+    base_url: str = "http://localhost:11434"
+    timeout_seconds: float = 60.0
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        url = f"{self.base_url.rstrip('/')}/api/chat"
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": False,
+            "options": {"temperature": 0.0},
+        }
+        data = _post_json(url, payload, timeout_seconds=self.timeout_seconds)
+        content = data.get("message", {}).get("content")
+        if not isinstance(content, str):
+            raise LLMError(f"Malformed Ollama response: missing message.content in {data!r}")
+        return content.strip()
+
+
+@dataclass(frozen=True)
+class OpenAIClient:
+    """OpenAI-compatible /chat/completions client."""
+
+    model: str
+    api_key: str
+    base_url: str = "https://api.openai.com/v1"
+    timeout_seconds: float = 60.0
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": 0.0,
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        data = _post_json(url, payload, headers=headers, timeout_seconds=self.timeout_seconds)
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"Malformed OpenAI response: {data!r}") from exc
+        if not isinstance(content, str):
+            raise LLMError(f"Malformed OpenAI message content: {content!r}")
+        return content.strip()
+
+
+@dataclass(frozen=True)
+class GeminiClient:
+    """Google Gemini generateContent REST client."""
+
+    model: str
+    api_key: str
+    timeout_seconds: float = 60.0
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self.model}:generateContent?key={self.api_key}"
+        )
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": {"temperature": 0.0},
+        }
+        data = _post_json(url, payload, timeout_seconds=self.timeout_seconds)
+        try:
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"Malformed Gemini response: {data!r}") from exc
+        return text.strip()
+
+
+def get_llm_client(settings: Settings | None = None) -> LLMClient:
+    """Instantiate the configured LLMClient based on LLM_PROVIDER."""
+    cfg = settings or get_settings()
+    provider = cfg.llm_provider.strip().lower()
+
+    if provider == "ollama":
+        return OllamaClient(
+            model=cfg.llm_model,
+            base_url=cfg.ollama_base_url,
+            timeout_seconds=cfg.llm_timeout_seconds,
+        )
+    if provider == "openai":
+        if not cfg.llm_api_key:
+            raise ValueError("LLM_API_KEY is required when LLM_PROVIDER=openai.")
+        return OpenAIClient(
+            model=cfg.llm_model,
+            api_key=cfg.llm_api_key,
+            base_url=cfg.llm_base_url or "https://api.openai.com/v1",
+            timeout_seconds=cfg.llm_timeout_seconds,
+        )
+    if provider == "gemini":
+        if not cfg.llm_api_key:
+            raise ValueError("LLM_API_KEY is required when LLM_PROVIDER=gemini.")
+        return GeminiClient(
+            model=cfg.llm_model,
+            api_key=cfg.llm_api_key,
+            timeout_seconds=cfg.llm_timeout_seconds,
+        )
+    raise ValueError(f"Unsupported LLM_PROVIDER: {cfg.llm_provider!r}")
