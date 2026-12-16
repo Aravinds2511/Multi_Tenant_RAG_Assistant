@@ -1,0 +1,2401 @@
+{
+  "dataset": "eval/dev_set.jsonl",
+  "generated_at": "2026-12-16T08:38:31.562690+00:00",
+  "total_questions": 28,
+  "answerable_questions": 22,
+  "unanswerable_questions": 6,
+  "k_values": [
+    5,
+    10
+  ],
+  "candidate_k": 20,
+  "rrf_k": 60,
+  "match_mode": "chunk_id",
+  "summary": {
+    "vector": {
+      "hit_rate@5": 0.9545,
+      "recall@5": 0.8939,
+      "mrr@5": 0.8712,
+      "hit_rate@10": 0.9545,
+      "recall@10": 0.9394,
+      "mrr@10": 0.8712,
+      "p50_latency_ms": 27.43,
+      "p95_latency_ms": 59.6
+    },
+    "keyword": {
+      "hit_rate@5": 0.2727,
+      "recall@5": 0.2727,
+      "mrr@5": 0.2386,
+      "hit_rate@10": 0.2727,
+      "recall@10": 0.2727,
+      "mrr@10": 0.2386,
+      "p50_latency_ms": 1.2,
+      "p95_latency_ms": 2.76
+    },
+    "hybrid": {
+      "hit_rate@5": 0.9545,
+      "recall@5": 0.8939,
+      "mrr@5": 0.8712,
+      "hit_rate@10": 0.9545,
+      "recall@10": 0.9394,
+      "mrr@10": 0.8712,
+      "p50_latency_ms": 26.26,
+      "p95_latency_ms": 46.6
+    }
+  },
+  "per_query": {
+    "vector": [
+      {
+        "id": "dev_001",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What does MITRE ATT&CK T1110 cover regarding password guessing and credential stuffing?",
+        "expected_chunk_ids": [
+          33
+        ],
+        "retrieved_chunk_ids": [
+          33,
+          51,
+          285,
+          236,
+          284,
+          57,
+          189,
+          152,
+          302,
+          52
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md"
+        ],
+        "latency_ms": 51.84,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_002",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does two-way TLS client authentication validate a user during the handshake?",
+        "expected_chunk_ids": [
+          48
+        ],
+        "retrieved_chunk_ids": [
+          48,
+          49,
+          327,
+          161,
+          295,
+          238,
+          157,
+          291,
+          162,
+          306
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 53.88,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_003",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the difference between FIDO UAF and U2F authentication protocols?",
+        "expected_chunk_ids": [
+          72
+        ],
+        "retrieved_chunk_ids": [
+          72,
+          203,
+          314,
+          125,
+          134,
+          175,
+          137,
+          144,
+          133,
+          139
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 36.49,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_004",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "When should an application prefer ABAC or ReBAC over RBAC?",
+        "expected_chunk_ids": [
+          92
+        ],
+        "retrieved_chunk_ids": [
+          93,
+          92,
+          94,
+          96,
+          97,
+          106,
+          86,
+          95,
+          181,
+          196
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 152.45,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.5,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.5
+        }
+      },
+      {
+        "id": "dev_005",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "Why should authorization checks also be enforced on static resources?",
+        "expected_chunk_ids": [
+          100
+        ],
+        "retrieved_chunk_ids": [
+          100,
+          101,
+          84,
+          89,
+          91,
+          82,
+          90,
+          83,
+          105,
+          99
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md"
+        ],
+        "latency_ms": 23.69,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_006",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "What usability and accessibility considerations does NIST SP 800-63B-4 define for biometrics, disabilities, and small form-factor authenticators?",
+        "expected_chunk_ids": [
+          266,
+          267,
+          268
+        ],
+        "retrieved_chunk_ids": [
+          249,
+          125,
+          262,
+          112,
+          247,
+          305,
+          264,
+          122,
+          283,
+          256
+        ],
+        "retrieved_filenames": [
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 33.19,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_007",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What does NIST SP 800-63B-4 say about manufacturer attestation for syncable authenticators?",
+        "expected_chunk_ids": [
+          297
+        ],
+        "retrieved_chunk_ids": [
+          297,
+          125,
+          112,
+          107,
+          189,
+          304,
+          117,
+          302,
+          328,
+          303
+        ],
+        "retrieved_filenames": [
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 38.0,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_008",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "How do pre-hashing and post-hashing peppering strategies differ when storing passwords?",
+        "expected_chunk_ids": [
+          336,
+          338,
+          339
+        ],
+        "retrieved_chunk_ids": [
+          338,
+          339,
+          336,
+          337,
+          333,
+          342,
+          335,
+          349,
+          331,
+          334
+        ],
+        "retrieved_filenames": [
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md"
+        ],
+        "latency_ms": 21.18,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_009",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What are the three main cost parameters of Argon2id (m, t, and p)?",
+        "expected_chunk_ids": [
+          343
+        ],
+        "retrieved_chunk_ids": [
+          343,
+          332,
+          345,
+          351,
+          356,
+          350,
+          346,
+          282,
+          80,
+          155
+        ],
+        "retrieved_filenames": [
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 37.67,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_010",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does a session renewal timeout work independently of idle timeout?",
+        "expected_chunk_ids": [
+          405
+        ],
+        "retrieved_chunk_ids": [
+          405,
+          403,
+          401,
+          415,
+          229,
+          404,
+          412,
+          407,
+          419,
+          420
+        ],
+        "retrieved_filenames": [
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md"
+        ],
+        "latency_ms": 42.42,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_011",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What are GitLab's five security operating principles?",
+        "expected_chunk_ids": [
+          425
+        ],
+        "retrieved_chunk_ids": [
+          425,
+          430,
+          429,
+          428,
+          427,
+          424,
+          432,
+          431,
+          435,
+          426
+        ],
+        "retrieved_filenames": [
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_policies_and_standards.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx"
+        ],
+        "latency_ms": 18.63,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_012",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the panic@gitlab.com email address used for when Slack is unavailable?",
+        "expected_chunk_ids": [
+          432
+        ],
+        "retrieved_chunk_ids": [
+          432,
+          431,
+          429,
+          160,
+          76,
+          430,
+          98,
+          55,
+          435,
+          399
+        ],
+        "retrieved_filenames": [
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "gitlab_security_practices.docx",
+          "Authorization_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "gitlab_security_practices.docx",
+          "Session_Management_Cheat_Sheet.md"
+        ],
+        "latency_ms": 24.38,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_013",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What filename extension bypass techniques like .jpg.php or null bytes should file upload validation block?",
+        "expected_chunk_ids": [
+          455
+        ],
+        "retrieved_chunk_ids": [
+          455,
+          481,
+          459,
+          450,
+          458,
+          464,
+          454,
+          461,
+          467,
+          465
+        ],
+        "retrieved_filenames": [
+          "File_Upload_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md"
+        ],
+        "latency_ms": 54.43,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_014",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Where should uploaded files be stored by security priority, and what web server configuration file risks exist in the upload directory?",
+        "expected_chunk_ids": [
+          466,
+          467
+        ],
+        "retrieved_chunk_ids": [
+          467,
+          466,
+          468,
+          454,
+          472,
+          449,
+          453,
+          452,
+          451,
+          470
+        ],
+        "retrieved_filenames": [
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md"
+        ],
+        "latency_ms": 24.98,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_015",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "Why should request size and parser nesting depth limits be enforced before parsing JSON input?",
+        "expected_chunk_ids": [
+          476
+        ],
+        "retrieved_chunk_ids": [
+          476,
+          570,
+          477,
+          488,
+          587,
+          490,
+          572,
+          470,
+          589,
+          573
+        ],
+        "retrieved_filenames": [
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md"
+        ],
+        "latency_ms": 23.91,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_016",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "How can CRLF characters in Location or Set-Cookie headers cause vulnerabilities?",
+        "expected_chunk_ids": [
+          488
+        ],
+        "retrieved_chunk_ids": [
+          488,
+          489,
+          578,
+          581,
+          577,
+          490,
+          582,
+          483,
+          584,
+          587
+        ],
+        "retrieved_filenames": [
+          "Input_Validation_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md"
+        ],
+        "latency_ms": 20.86,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_017",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What does Cache-Control: no-store instruct HTTP caches to do according to RFC 9111?",
+        "expected_chunk_ids": [
+          578
+        ],
+        "retrieved_chunk_ids": [
+          578,
+          559,
+          483,
+          587,
+          556,
+          488,
+          589,
+          577,
+          563,
+          490
+        ],
+        "retrieved_filenames": [
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md"
+        ],
+        "latency_ms": 21.49,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_018",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Which Slack channels and status.io states are used to announce and track incidents at GitLab?",
+        "expected_chunk_ids": [
+          675,
+          676,
+          678
+        ],
+        "retrieved_chunk_ids": [
+          676,
+          688,
+          652,
+          670,
+          634,
+          687,
+          633,
+          674,
+          675,
+          677
+        ],
+        "retrieved_filenames": [
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx"
+        ],
+        "latency_ms": 59.6,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 0.3333,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 0.6667,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_019",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "When a team enters a Feature Change Lock (FCL), what happens to in-flight feature work?",
+        "expected_chunk_ids": [
+          622
+        ],
+        "retrieved_chunk_ids": [
+          620,
+          618,
+          622,
+          623,
+          619,
+          621,
+          617,
+          641,
+          635,
+          637
+        ],
+        "retrieved_filenames": [
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx"
+        ],
+        "latency_ms": 23.77,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.3333,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.3333
+        }
+      },
+      {
+        "id": "dev_020",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "How is the incident workflow managed in incident.io, including intermittent incidents and the Incident Lead role?",
+        "expected_chunk_ids": [
+          684,
+          685,
+          686
+        ],
+        "retrieved_chunk_ids": [
+          684,
+          640,
+          645,
+          634,
+          697,
+          686,
+          638,
+          685,
+          639,
+          841
+        ],
+        "retrieved_filenames": [
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "nist.sp.800-61r3.pdf"
+        ],
+        "latency_ms": 22.03,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 0.3333,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_021",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What is SSDF practice PW.4 and PW.4.1 about reusing well-secured software?",
+        "expected_chunk_ids": [
+          765
+        ],
+        "retrieved_chunk_ids": [
+          707,
+          723,
+          765,
+          814,
+          705,
+          799,
+          698,
+          719,
+          746,
+          725
+        ],
+        "retrieved_filenames": [
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf"
+        ],
+        "latency_ms": 29.34,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.3333,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.3333
+        }
+      },
+      {
+        "id": "dev_022",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "What key elements should most cybersecurity incident response policies include?",
+        "expected_chunk_ids": [
+          846
+        ],
+        "retrieved_chunk_ids": [
+          846,
+          888,
+          869,
+          828,
+          837,
+          547,
+          896,
+          512,
+          844,
+          832
+        ],
+        "retrieved_filenames": [
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "NIST.CSWP.29.pdf",
+          "nist.sp.800-61r3.pdf",
+          "NIST.CSWP.29.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf"
+        ],
+        "latency_ms": 27.43,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      }
+    ],
+    "keyword": [
+      {
+        "id": "dev_001",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What does MITRE ATT&CK T1110 cover regarding password guessing and credential stuffing?",
+        "expected_chunk_ids": [
+          33
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 4.99,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_002",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does two-way TLS client authentication validate a user during the handshake?",
+        "expected_chunk_ids": [
+          48
+        ],
+        "retrieved_chunk_ids": [
+          48
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md"
+        ],
+        "latency_ms": 2.76,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_003",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the difference between FIDO UAF and U2F authentication protocols?",
+        "expected_chunk_ids": [
+          72
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.56,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_004",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "When should an application prefer ABAC or ReBAC over RBAC?",
+        "expected_chunk_ids": [
+          92
+        ],
+        "retrieved_chunk_ids": [
+          93,
+          97,
+          94,
+          92,
+          96
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md"
+        ],
+        "latency_ms": 2.31,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.25,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.25
+        }
+      },
+      {
+        "id": "dev_005",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "Why should authorization checks also be enforced on static resources?",
+        "expected_chunk_ids": [
+          100
+        ],
+        "retrieved_chunk_ids": [
+          100
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md"
+        ],
+        "latency_ms": 1.14,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_006",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "What usability and accessibility considerations does NIST SP 800-63B-4 define for biometrics, disabilities, and small form-factor authenticators?",
+        "expected_chunk_ids": [
+          266,
+          267,
+          268
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.37,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_007",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What does NIST SP 800-63B-4 say about manufacturer attestation for syncable authenticators?",
+        "expected_chunk_ids": [
+          297
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.0,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_008",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "How do pre-hashing and post-hashing peppering strategies differ when storing passwords?",
+        "expected_chunk_ids": [
+          336,
+          338,
+          339
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 0.84,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_009",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What are the three main cost parameters of Argon2id (m, t, and p)?",
+        "expected_chunk_ids": [
+          343
+        ],
+        "retrieved_chunk_ids": [
+          343
+        ],
+        "retrieved_filenames": [
+          "Password_Storage_Cheat_Sheet.md"
+        ],
+        "latency_ms": 1.14,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_010",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does a session renewal timeout work independently of idle timeout?",
+        "expected_chunk_ids": [
+          405
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.03,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_011",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What are GitLab's five security operating principles?",
+        "expected_chunk_ids": [
+          425
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.06,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_012",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the panic@gitlab.com email address used for when Slack is unavailable?",
+        "expected_chunk_ids": [
+          432
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 0.92,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_013",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What filename extension bypass techniques like .jpg.php or null bytes should file upload validation block?",
+        "expected_chunk_ids": [
+          455
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.79,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_014",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Where should uploaded files be stored by security priority, and what web server configuration file risks exist in the upload directory?",
+        "expected_chunk_ids": [
+          466,
+          467
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.26,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_015",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "Why should request size and parser nesting depth limits be enforced before parsing JSON input?",
+        "expected_chunk_ids": [
+          476
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.38,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_016",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "How can CRLF characters in Location or Set-Cookie headers cause vulnerabilities?",
+        "expected_chunk_ids": [
+          488
+        ],
+        "retrieved_chunk_ids": [
+          488
+        ],
+        "retrieved_filenames": [
+          "Input_Validation_Cheat_Sheet.md"
+        ],
+        "latency_ms": 2.29,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_017",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What does Cache-Control: no-store instruct HTTP caches to do according to RFC 9111?",
+        "expected_chunk_ids": [
+          578
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.51,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_018",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Which Slack channels and status.io states are used to announce and track incidents at GitLab?",
+        "expected_chunk_ids": [
+          675,
+          676,
+          678
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.22,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_019",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "When a team enters a Feature Change Lock (FCL), what happens to in-flight feature work?",
+        "expected_chunk_ids": [
+          622
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 1.2,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_020",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "How is the incident workflow managed in incident.io, including intermittent incidents and the Incident Lead role?",
+        "expected_chunk_ids": [
+          684,
+          685,
+          686
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 0.99,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_021",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What is SSDF practice PW.4 and PW.4.1 about reusing well-secured software?",
+        "expected_chunk_ids": [
+          765
+        ],
+        "retrieved_chunk_ids": [],
+        "retrieved_filenames": [],
+        "latency_ms": 0.86,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_022",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "What key elements should most cybersecurity incident response policies include?",
+        "expected_chunk_ids": [
+          846
+        ],
+        "retrieved_chunk_ids": [
+          846
+        ],
+        "retrieved_filenames": [
+          "nist.sp.800-61r3.pdf"
+        ],
+        "latency_ms": 1.08,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "dev_001",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What does MITRE ATT&CK T1110 cover regarding password guessing and credential stuffing?",
+        "expected_chunk_ids": [
+          33
+        ],
+        "retrieved_chunk_ids": [
+          33,
+          51,
+          285,
+          236,
+          284,
+          57,
+          189,
+          152,
+          302,
+          52
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md"
+        ],
+        "latency_ms": 24.49,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_002",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does two-way TLS client authentication validate a user during the handshake?",
+        "expected_chunk_ids": [
+          48
+        ],
+        "retrieved_chunk_ids": [
+          48,
+          49,
+          327,
+          161,
+          295,
+          238,
+          157,
+          291,
+          162,
+          306
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 24.2,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_003",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the difference between FIDO UAF and U2F authentication protocols?",
+        "expected_chunk_ids": [
+          72
+        ],
+        "retrieved_chunk_ids": [
+          72,
+          203,
+          314,
+          125,
+          134,
+          175,
+          137,
+          144,
+          133,
+          139
+        ],
+        "retrieved_filenames": [
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 25.47,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_004",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "When should an application prefer ABAC or ReBAC over RBAC?",
+        "expected_chunk_ids": [
+          92
+        ],
+        "retrieved_chunk_ids": [
+          93,
+          92,
+          94,
+          97,
+          96,
+          106,
+          86,
+          95,
+          181,
+          196
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 24.54,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.5,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.5
+        }
+      },
+      {
+        "id": "dev_005",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "Why should authorization checks also be enforced on static resources?",
+        "expected_chunk_ids": [
+          100
+        ],
+        "retrieved_chunk_ids": [
+          100,
+          101,
+          84,
+          89,
+          91,
+          82,
+          90,
+          83,
+          105,
+          99
+        ],
+        "retrieved_filenames": [
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md",
+          "Authorization_Cheat_Sheet.md"
+        ],
+        "latency_ms": 31.94,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_006",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "What usability and accessibility considerations does NIST SP 800-63B-4 define for biometrics, disabilities, and small form-factor authenticators?",
+        "expected_chunk_ids": [
+          266,
+          267,
+          268
+        ],
+        "retrieved_chunk_ids": [
+          249,
+          125,
+          262,
+          112,
+          247,
+          305,
+          264,
+          122,
+          283,
+          256
+        ],
+        "retrieved_filenames": [
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 37.62,
+        "metrics": {
+          "hit_rate@5": 0.0,
+          "recall@5": 0.0,
+          "mrr@5": 0.0,
+          "hit_rate@10": 0.0,
+          "recall@10": 0.0,
+          "mrr@10": 0.0
+        }
+      },
+      {
+        "id": "dev_007",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What does NIST SP 800-63B-4 say about manufacturer attestation for syncable authenticators?",
+        "expected_chunk_ids": [
+          297
+        ],
+        "retrieved_chunk_ids": [
+          297,
+          125,
+          112,
+          107,
+          189,
+          304,
+          117,
+          302,
+          328,
+          303
+        ],
+        "retrieved_filenames": [
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 26.61,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_008",
+        "tenant_id": "alpha",
+        "query_type": "multi_chunk",
+        "question": "How do pre-hashing and post-hashing peppering strategies differ when storing passwords?",
+        "expected_chunk_ids": [
+          336,
+          338,
+          339
+        ],
+        "retrieved_chunk_ids": [
+          338,
+          339,
+          336,
+          337,
+          333,
+          342,
+          335,
+          349,
+          331,
+          334
+        ],
+        "retrieved_filenames": [
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md"
+        ],
+        "latency_ms": 24.13,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_009",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What are the three main cost parameters of Argon2id (m, t, and p)?",
+        "expected_chunk_ids": [
+          343
+        ],
+        "retrieved_chunk_ids": [
+          343,
+          332,
+          345,
+          351,
+          356,
+          350,
+          346,
+          282,
+          80,
+          155
+        ],
+        "retrieved_filenames": [
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "Password_Storage_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf"
+        ],
+        "latency_ms": 24.14,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_010",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "How does a session renewal timeout work independently of idle timeout?",
+        "expected_chunk_ids": [
+          405
+        ],
+        "retrieved_chunk_ids": [
+          405,
+          403,
+          401,
+          415,
+          229,
+          404,
+          412,
+          407,
+          419,
+          420
+        ],
+        "retrieved_filenames": [
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "NIST.SP.800-63B-4.pdf",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md",
+          "Session_Management_Cheat_Sheet.md"
+        ],
+        "latency_ms": 26.61,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_011",
+        "tenant_id": "alpha",
+        "query_type": "semantic",
+        "question": "What are GitLab's five security operating principles?",
+        "expected_chunk_ids": [
+          425
+        ],
+        "retrieved_chunk_ids": [
+          425,
+          430,
+          429,
+          428,
+          427,
+          424,
+          432,
+          431,
+          435,
+          426
+        ],
+        "retrieved_filenames": [
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_policies_and_standards.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx"
+        ],
+        "latency_ms": 43.07,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_012",
+        "tenant_id": "alpha",
+        "query_type": "exact",
+        "question": "What is the panic@gitlab.com email address used for when Slack is unavailable?",
+        "expected_chunk_ids": [
+          432
+        ],
+        "retrieved_chunk_ids": [
+          432,
+          431,
+          429,
+          160,
+          76,
+          430,
+          98,
+          55,
+          435,
+          399
+        ],
+        "retrieved_filenames": [
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "gitlab_security_practices.docx",
+          "NIST.SP.800-63B-4.pdf",
+          "Authentication_Cheat_Sheet.md",
+          "gitlab_security_practices.docx",
+          "Authorization_Cheat_Sheet.md",
+          "Authentication_Cheat_Sheet.md",
+          "gitlab_security_practices.docx",
+          "Session_Management_Cheat_Sheet.md"
+        ],
+        "latency_ms": 27.31,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_013",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What filename extension bypass techniques like .jpg.php or null bytes should file upload validation block?",
+        "expected_chunk_ids": [
+          455
+        ],
+        "retrieved_chunk_ids": [
+          455,
+          481,
+          459,
+          450,
+          458,
+          464,
+          454,
+          461,
+          467,
+          465
+        ],
+        "retrieved_filenames": [
+          "File_Upload_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md"
+        ],
+        "latency_ms": 23.88,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_014",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Where should uploaded files be stored by security priority, and what web server configuration file risks exist in the upload directory?",
+        "expected_chunk_ids": [
+          466,
+          467
+        ],
+        "retrieved_chunk_ids": [
+          467,
+          466,
+          468,
+          454,
+          472,
+          449,
+          453,
+          452,
+          451,
+          470
+        ],
+        "retrieved_filenames": [
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md"
+        ],
+        "latency_ms": 38.02,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_015",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "Why should request size and parser nesting depth limits be enforced before parsing JSON input?",
+        "expected_chunk_ids": [
+          476
+        ],
+        "retrieved_chunk_ids": [
+          476,
+          570,
+          477,
+          488,
+          587,
+          490,
+          572,
+          470,
+          589,
+          573
+        ],
+        "retrieved_filenames": [
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "File_Upload_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md"
+        ],
+        "latency_ms": 46.6,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_016",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "How can CRLF characters in Location or Set-Cookie headers cause vulnerabilities?",
+        "expected_chunk_ids": [
+          488
+        ],
+        "retrieved_chunk_ids": [
+          488,
+          489,
+          578,
+          581,
+          577,
+          490,
+          582,
+          483,
+          584,
+          587
+        ],
+        "retrieved_filenames": [
+          "Input_Validation_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md"
+        ],
+        "latency_ms": 42.46,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_017",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What does Cache-Control: no-store instruct HTTP caches to do according to RFC 9111?",
+        "expected_chunk_ids": [
+          578
+        ],
+        "retrieved_chunk_ids": [
+          578,
+          559,
+          483,
+          587,
+          556,
+          488,
+          589,
+          577,
+          563,
+          490
+        ],
+        "retrieved_filenames": [
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "REST_Security_Cheat_Sheet.md",
+          "Input_Validation_Cheat_Sheet.md"
+        ],
+        "latency_ms": 46.79,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_018",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "Which Slack channels and status.io states are used to announce and track incidents at GitLab?",
+        "expected_chunk_ids": [
+          675,
+          676,
+          678
+        ],
+        "retrieved_chunk_ids": [
+          676,
+          688,
+          652,
+          670,
+          634,
+          687,
+          633,
+          674,
+          675,
+          677
+        ],
+        "retrieved_filenames": [
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx"
+        ],
+        "latency_ms": 23.56,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 0.3333,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 0.6667,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_019",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "When a team enters a Feature Change Lock (FCL), what happens to in-flight feature work?",
+        "expected_chunk_ids": [
+          622
+        ],
+        "retrieved_chunk_ids": [
+          620,
+          618,
+          622,
+          623,
+          619,
+          621,
+          617,
+          641,
+          635,
+          637
+        ],
+        "retrieved_filenames": [
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_engineering_handbook.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx"
+        ],
+        "latency_ms": 23.61,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.3333,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.3333
+        }
+      },
+      {
+        "id": "dev_020",
+        "tenant_id": "beta",
+        "query_type": "multi_chunk",
+        "question": "How is the incident workflow managed in incident.io, including intermittent incidents and the Incident Lead role?",
+        "expected_chunk_ids": [
+          684,
+          685,
+          686
+        ],
+        "retrieved_chunk_ids": [
+          684,
+          640,
+          645,
+          634,
+          697,
+          686,
+          638,
+          685,
+          639,
+          841
+        ],
+        "retrieved_filenames": [
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "gitlab_incident_management.docx",
+          "nist.sp.800-61r3.pdf"
+        ],
+        "latency_ms": 26.26,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 0.3333,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      },
+      {
+        "id": "dev_021",
+        "tenant_id": "beta",
+        "query_type": "exact",
+        "question": "What is SSDF practice PW.4 and PW.4.1 about reusing well-secured software?",
+        "expected_chunk_ids": [
+          765
+        ],
+        "retrieved_chunk_ids": [
+          707,
+          723,
+          765,
+          814,
+          705,
+          799,
+          698,
+          719,
+          746,
+          709
+        ],
+        "retrieved_filenames": [
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf",
+          "nist.sp.800-218.pdf"
+        ],
+        "latency_ms": 24.5,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 0.3333,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 0.3333
+        }
+      },
+      {
+        "id": "dev_022",
+        "tenant_id": "beta",
+        "query_type": "semantic",
+        "question": "What key elements should most cybersecurity incident response policies include?",
+        "expected_chunk_ids": [
+          846
+        ],
+        "retrieved_chunk_ids": [
+          846,
+          888,
+          869,
+          828,
+          837,
+          547,
+          896,
+          512,
+          844,
+          832
+        ],
+        "retrieved_filenames": [
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf",
+          "NIST.CSWP.29.pdf",
+          "nist.sp.800-61r3.pdf",
+          "NIST.CSWP.29.pdf",
+          "nist.sp.800-61r3.pdf",
+          "nist.sp.800-61r3.pdf"
+        ],
+        "latency_ms": 45.86,
+        "metrics": {
+          "hit_rate@5": 1.0,
+          "recall@5": 1.0,
+          "mrr@5": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@10": 1.0,
+          "mrr@10": 1.0
+        }
+      }
+    ]
+  }
+}

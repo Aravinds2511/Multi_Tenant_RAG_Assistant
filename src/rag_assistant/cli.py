@@ -7,6 +7,7 @@ import sys
 
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
+from rag_assistant.evaluation.runner import run_evaluation
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
 from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
@@ -140,6 +141,42 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allowed document classification filter (repeatable).",
     )
 
+    eval_parser = subparsers.add_parser(
+        "eval-retrieval",
+        help="Benchmark vector, keyword, and hybrid retrieval on a JSONL eval set.",
+    )
+    eval_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("eval/dev_set.jsonl"),
+        help="Path to evaluation JSONL dataset (default: eval/dev_set.jsonl).",
+    )
+    eval_parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("eval/reports/baseline.json"),
+        help="Output path for JSON evaluation report (default: eval/reports/baseline.json).",
+    )
+    eval_parser.add_argument(
+        "--k",
+        type=int,
+        nargs="+",
+        default=[5, 10],
+        help="Cutoff values for Hit Rate@k, Recall@k, and MRR@k (default: 5 10).",
+    )
+    eval_parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=20,
+        help="Candidate count per retriever for hybrid RRF (default: 20).",
+    )
+    eval_parser.add_argument(
+        "--match-mode",
+        choices=["chunk_id", "source"],
+        default="chunk_id",
+        help="Ground-truth matching mode: chunk_id (default) or source.",
+    )
+
     return parser
 
 
@@ -267,6 +304,28 @@ def main(argv: list[str] | None = None) -> int:
                 f"tenant={res.tenant_id} file={res.filename} {pages} heading={heading!r}\n"
                 f"   {preview}"
             )
+        return 0
+
+    if args.command == "eval-retrieval":
+        apply_migrations()
+        report = run_evaluation(
+            dataset_path=args.dataset,
+            output_path=args.out,
+            k_values=args.k,
+            candidate_k=args.candidate_k,
+            match_mode=args.match_mode,
+        )
+        print(
+            f"Evaluated {report['answerable_questions']} answerable "
+            f"({report['unanswerable_questions']} unanswerable) questions from {args.dataset}:"
+        )
+        for mode, metrics in report["summary"].items():
+            formatted = "  ".join(
+                f"{name}={val:.2f}" if name.endswith("_ms") else f"{name}={val:.4f}"
+                for name, val in metrics.items()
+            )
+            print(f"  {mode:7s} -> {formatted}")
+        print(f"Report saved to {args.out}")
         return 0
 
     return 1
