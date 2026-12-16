@@ -42,6 +42,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Re-process and re-embed files even if already ingested with the same hash.",
     )
+    ingest_parser.add_argument(
+        "--classification",
+        choices=["public", "internal", "confidential", "restricted"],
+        default="internal",
+        help="Document classification level (default: internal).",
+    )
+    ingest_parser.add_argument(
+        "--role",
+        action="append",
+        dest="roles",
+        default=None,
+        help="Allowed role for ingested documents (repeatable, default: employee).",
+    )
 
     inspect_parser = subparsers.add_parser(
         "inspect-chunks", help="Extract and inspect chunks for a document."
@@ -87,14 +100,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search_parser.add_argument(
         "--tenant",
-        default=None,
-        help="Optional tenant identifier to filter results.",
+        required=True,
+        help="Tenant identifier to scope search results.",
     )
     search_parser.add_argument(
         "--top-k",
         type=int,
         default=5,
         help="Number of top matching chunks to return (default: 5).",
+    )
+    search_parser.add_argument(
+        "--role",
+        action="append",
+        dest="roles",
+        default=None,
+        help="Caller role for permission filtering (repeatable).",
+    )
+    search_parser.add_argument(
+        "--classification",
+        action="append",
+        dest="classifications",
+        choices=["public", "internal", "confidential", "restricted"],
+        default=None,
+        help="Allowed document classification filter (repeatable).",
     )
 
     return parser
@@ -123,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
             tenant_id=args.tenant,
             path=args.path,
             force=args.force,
+            classification=args.classification,
+            allowed_roles=args.roles,
         )
         print(
             f"Tenant '{summary.tenant_id}': total={summary.total}, "
@@ -184,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
             query=args.query,
             tenant_id=args.tenant,
             top_k=args.top_k,
+            user_roles=args.roles,
+            allowed_classifications=args.classifications,
         )
         if not results:
             print("No matching chunks found.")

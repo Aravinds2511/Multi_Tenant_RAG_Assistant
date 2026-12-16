@@ -21,6 +21,29 @@ from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 
 logger = logging.getLogger(__name__)
 
+VALID_CLASSIFICATIONS = ("public", "internal", "confidential", "restricted")
+DEFAULT_ALLOWED_ROLES = ("employee",)
+
+
+def _normalize_permissions(
+    classification: str,
+    allowed_roles: list[str] | None,
+) -> tuple[str, list[str]]:
+    """Validate document classification and normalize allowed role names."""
+    normalized_class = classification.strip().lower()
+    if normalized_class not in VALID_CLASSIFICATIONS:
+        raise ValueError(
+            f"Invalid classification {classification!r}; "
+            f"expected one of {', '.join(VALID_CLASSIFICATIONS)}"
+        )
+    if allowed_roles is None:
+        roles = list(DEFAULT_ALLOWED_ROLES)
+    else:
+        roles = [r.strip() for r in allowed_roles if r.strip()]
+        if not roles:
+            raise ValueError("allowed_roles must contain at least one non-empty role.")
+    return normalized_class, roles
+
 
 @dataclass(frozen=True)
 class IngestFileResult:
@@ -62,8 +85,13 @@ def ingest_file(
     encoder: TokenEncoder | None = None,
     embedder: Embedder | None = None,
     force: bool = False,
+    classification: str = "internal",
+    allowed_roles: list[str] | None = None,
 ) -> IngestFileResult:
     """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
+    if not tenant_id or not tenant_id.strip():
+        raise ValueError("tenant_id must be a non-empty string.")
+    norm_classification, norm_roles = _normalize_permissions(classification, allowed_roles)
     resolved = file_path.resolve()
     source_uri = str(resolved)
     filename = resolved.name
@@ -87,25 +115,44 @@ def ingest_file(
             else """
             WHERE documents.status IS DISTINCT FROM 'done'
                OR documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+               OR documents.classification IS DISTINCT FROM EXCLUDED.classification
+               OR documents.allowed_roles IS DISTINCT FROM EXCLUDED.allowed_roles
             """
         )
         cur.execute(
             f"""
             INSERT INTO documents (
-                tenant_id, source_uri, filename, file_type, content_hash, status
+                tenant_id,
+                source_uri,
+                filename,
+                file_type,
+                content_hash,
+                status,
+                classification,
+                allowed_roles
             )
-            VALUES (%s, %s, %s, %s, %s, 'processing')
+            VALUES (%s, %s, %s, %s, %s, 'processing', %s, %s)
             ON CONFLICT (tenant_id, source_uri) DO UPDATE
             SET filename = EXCLUDED.filename,
                 file_type = EXCLUDED.file_type,
                 content_hash = EXCLUDED.content_hash,
                 status = 'processing',
+                classification = EXCLUDED.classification,
+                allowed_roles = EXCLUDED.allowed_roles,
                 error_message = NULL,
                 updated_at = now()
             {conflict_where}
             RETURNING id
             """,
-            (tenant_id, source_uri, filename, file_type, content_hash),
+            (
+                tenant_id,
+                source_uri,
+                filename,
+                file_type,
+                content_hash,
+                norm_classification,
+                norm_roles,
+            ),
         )
         row = cur.fetchone()
         if row is None:
@@ -295,8 +342,13 @@ def ingest_directory(
     encoder: TokenEncoder | None = None,
     embedder: Embedder | None = None,
     force: bool = False,
+    classification: str = "internal",
+    allowed_roles: list[str] | None = None,
 ) -> IngestSummary:
     """Ingest all files in a directory (or a single file) for a tenant."""
+    if not tenant_id or not tenant_id.strip():
+        raise ValueError("tenant_id must be a non-empty string.")
+    norm_classification, norm_roles = _normalize_permissions(classification, allowed_roles)
     if not path.exists():
         raise FileNotFoundError(f"Ingestion path does not exist: {path}")
 
@@ -318,6 +370,8 @@ def ingest_directory(
                 encoder=encoder,
                 embedder=embedder,
                 force=force,
+                classification=norm_classification,
+                allowed_roles=norm_roles,
             )
             summary.total += 1
             summary.results.append(result)
