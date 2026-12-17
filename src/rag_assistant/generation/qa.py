@@ -48,6 +48,7 @@ class QAResponse:
     retrieval_mode: str
     retrieved_count: int
     invalid_citation_ids: tuple[int, ...] = ()
+    retrieved_chunks: tuple[SearchResult, ...] = ()
 
 
 def _make_snippet(content: str, max_chars: int = 200) -> str:
@@ -177,6 +178,7 @@ def generate_grounded_answer(
     require_citations: bool = True,
 ) -> QAResponse:
     """Run two-layer abstention, LLM generation, and citation verification on retrieved chunks."""
+    chunk_tuple = tuple(results)
     if not results or (gate_score is not None and gate_score < abstention_threshold):
         return QAResponse(
             question=question,
@@ -186,6 +188,7 @@ def generate_grounded_answer(
             abstained=True,
             retrieval_mode=retrieval_mode,
             retrieved_count=len(results),
+            retrieved_chunks=chunk_tuple,
         )
 
     user_prompt = build_user_prompt(question=question, results=results)
@@ -200,6 +203,7 @@ def generate_grounded_answer(
             abstained=True,
             retrieval_mode=retrieval_mode,
             retrieved_count=len(results),
+            retrieved_chunks=chunk_tuple,
         )
 
     results_by_id = {r.chunk_id: r for r in results}
@@ -217,6 +221,7 @@ def generate_grounded_answer(
             retrieval_mode=retrieval_mode,
             retrieved_count=len(results),
             invalid_citation_ids=invalid_ids,
+            retrieved_chunks=chunk_tuple,
         )
 
     return QAResponse(
@@ -228,6 +233,7 @@ def generate_grounded_answer(
         retrieval_mode=retrieval_mode,
         retrieved_count=len(results),
         invalid_citation_ids=invalid_ids,
+        retrieved_chunks=chunk_tuple,
     )
 
 

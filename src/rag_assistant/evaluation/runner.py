@@ -13,12 +13,17 @@ from typing import Any
 import psycopg
 
 from rag_assistant.db import get_connection
+from rag_assistant.evaluation.answer_metrics import (
+    evaluate_qa_response,
+    summarize_answer_eval,
+)
 from rag_assistant.evaluation.retrieval_metrics import (
     hit_rate_at_k,
     mrr,
     recall_at_k,
 )
-from rag_assistant.generation.llm_client import LLMClient, get_llm_client
+from rag_assistant.generation.llm_client import LLMClient, LLMError, get_llm_client
+from rag_assistant.generation.qa import answer_question
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 from rag_assistant.retrieval.hybrid import search_hybrid
 from rag_assistant.retrieval.keyword_search import search_keywords
@@ -571,6 +576,237 @@ def run_ablation(
     if markdown_path is not None:
         markdown_path.parent.mkdir(parents=True, exist_ok=True)
         markdown_path.write_text(_format_ablation_markdown(report), encoding="utf-8")
+
+    return report
+
+
+def _check_retrieval_hit(
+    case: EvalCase,
+    retrieved_chunks: Sequence[SearchResult],
+    match_mode: str,
+) -> bool | None:
+    if not case.answerable:
+        return None
+    if match_mode == "source" or not case.expected_chunk_ids:
+        return any(
+            _source_matches(res, src)
+            for res in retrieved_chunks
+            for src in case.expected_sources
+        )
+    expected = set(case.expected_chunk_ids)
+    return any(res.chunk_id in expected for res in retrieved_chunks)
+
+
+def evaluate_answers(
+    cases: Sequence[EvalCase],
+    conn: psycopg.Connection,
+    embedder: Embedder,
+    llm_client: LLMClient,
+    judge_client: LLMClient | None = None,
+    top_k: int = 5,
+    candidate_k: int | None = None,
+    mode: str = "hybrid",
+    abstention_threshold: float | None = None,
+    rewrite: bool | None = None,
+    rerank: bool | None = None,
+    reranker: Reranker | None = None,
+    use_judge: bool = True,
+    match_mode: str = "chunk_id",
+    dataset_name: str = "<memory>",
+    show_progress: bool = False,
+) -> dict[str, Any]:
+    """Run full QA pipeline on EvalCase items and evaluate answers, citations, and abstention."""
+    if top_k <= 0:
+        raise ValueError("top_k must be a positive integer.")
+    if match_mode not in ("chunk_id", "source"):
+        raise ValueError("match_mode must be 'chunk_id' or 'source'.")
+
+    active_judge = (judge_client or llm_client) if use_judge else None
+    records: list[dict[str, Any]] = []
+    total = len(cases)
+
+    for idx, case in enumerate(cases, start=1):
+        if show_progress:
+            print(f"[{idx}/{total}] {case.id} ...", flush=True)
+        start = time.perf_counter()
+        try:
+            response = answer_question(
+                question=case.question,
+                tenant_id=case.tenant_id,
+                top_k=top_k,
+                candidate_k=candidate_k,
+                mode=mode,
+                user_roles=list(case.user_roles) if case.user_roles is not None else None,
+                allowed_classifications=(
+                    list(case.allowed_classifications)
+                    if case.allowed_classifications is not None
+                    else None
+                ),
+                abstention_threshold=abstention_threshold,
+                rewrite=rewrite,
+                rerank=rerank,
+                embedder=embedder,
+                reranker=reranker,
+                llm_client=llm_client,
+                conn=conn,
+            )
+        except LLMError as exc:
+            latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            records.append(
+                {
+                    "id": case.id,
+                    "tenant_id": case.tenant_id,
+                    "query_type": case.query_type,
+                    "question": case.question,
+                    "answerable": case.answerable,
+                    "abstained": True,
+                    "abstention_correct": False,
+                    "retrieval_hit": None,
+                    "failure_stage": "generation",
+                    "expected_chunk_ids": list(case.expected_chunk_ids),
+                    "retrieved_chunk_ids": [],
+                    "retrieved_sources": [],
+                    "cited_chunk_ids": [],
+                    "invalid_citation_ids": [],
+                    "citation_id_valid": False,
+                    "has_citations": False,
+                    "groundedness_score": None,
+                    "groundedness_pass": None,
+                    "citation_support_score": None,
+                    "citation_support_pass": None,
+                    "judge_reason": "",
+                    "judge_error": None,
+                    "qa_error": str(exc),
+                    "answer": "",
+                    "latency_ms": latency_ms,
+                }
+            )
+            continue
+        latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        retrieval_hit = _check_retrieval_hit(case, response.retrieved_chunks, match_mode)
+        eval_res = evaluate_qa_response(
+            response=response,
+            answerable=case.answerable,
+            retrieval_hit=retrieval_hit,
+            judge_client=active_judge,
+        )
+        judge = eval_res.judge
+        records.append(
+            {
+                "id": case.id,
+                "tenant_id": case.tenant_id,
+                "query_type": case.query_type,
+                "question": case.question,
+                "answerable": case.answerable,
+                "abstained": response.abstained,
+                "abstention_correct": eval_res.abstention_correct,
+                "retrieval_hit": eval_res.retrieval_hit,
+                "failure_stage": eval_res.failure_stage,
+                "expected_chunk_ids": list(case.expected_chunk_ids),
+                "retrieved_chunk_ids": [c.chunk_id for c in response.retrieved_chunks],
+                "retrieved_sources": [
+                    {
+                        "chunk_id": c.chunk_id,
+                        "filename": c.filename,
+                        "score": round(c.score, 4),
+                    }
+                    for c in response.retrieved_chunks
+                ],
+                "cited_chunk_ids": [c.chunk_id for c in response.citations],
+                "invalid_citation_ids": list(response.invalid_citation_ids),
+                "citation_id_valid": eval_res.citation_id_valid,
+                "has_citations": eval_res.has_citations,
+                "groundedness_score": judge.groundedness_score if judge else None,
+                "groundedness_pass": judge.groundedness_pass if judge else None,
+                "citation_support_score": judge.citation_support_score if judge else None,
+                "citation_support_pass": judge.citation_support_pass if judge else None,
+                "judge_reason": judge.reason if judge else "",
+                "judge_error": judge.error if judge else None,
+                "answer": response.answer,
+                "latency_ms": latency_ms,
+            }
+        )
+
+    return {
+        "dataset": dataset_name,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": mode,
+        "top_k": top_k,
+        "candidate_k": candidate_k,
+        "match_mode": match_mode,
+        "use_judge": use_judge,
+        "summary": summarize_answer_eval(records),
+        "per_query": records,
+    }
+
+
+def run_answer_evaluation(
+    dataset_path: Path,
+    output_path: Path | None = None,
+    top_k: int = 5,
+    candidate_k: int | None = None,
+    mode: str = "hybrid",
+    abstention_threshold: float | None = None,
+    rewrite: bool | None = None,
+    rerank: bool | None = None,
+    use_judge: bool = True,
+    match_mode: str = "chunk_id",
+    database_url: str | None = None,
+    embedder: Embedder | None = None,
+    reranker: Reranker | None = None,
+    llm_client: LLMClient | None = None,
+    judge_client: LLMClient | None = None,
+    conn: psycopg.Connection | None = None,
+    show_progress: bool = False,
+) -> dict[str, Any]:
+    """Load a JSONL dataset, run full QA answer evaluation, and optionally save JSON."""
+    cases = load_eval_cases(dataset_path)
+    active_embedder = embedder or get_embedder()
+    active_llm = llm_client or get_llm_client()
+
+    if conn is not None:
+        report = evaluate_answers(
+            cases=cases,
+            conn=conn,
+            embedder=active_embedder,
+            llm_client=active_llm,
+            judge_client=judge_client,
+            top_k=top_k,
+            candidate_k=candidate_k,
+            mode=mode,
+            abstention_threshold=abstention_threshold,
+            rewrite=rewrite,
+            rerank=rerank,
+            reranker=reranker,
+            use_judge=use_judge,
+            match_mode=match_mode,
+            dataset_name=str(dataset_path),
+            show_progress=show_progress,
+        )
+    else:
+        with get_connection(database_url) as managed_conn:
+            report = evaluate_answers(
+                cases=cases,
+                conn=managed_conn,
+                embedder=active_embedder,
+                llm_client=active_llm,
+                judge_client=judge_client,
+                top_k=top_k,
+                candidate_k=candidate_k,
+                mode=mode,
+                abstention_threshold=abstention_threshold,
+                rewrite=rewrite,
+                rerank=rerank,
+                reranker=reranker,
+                use_judge=use_judge,
+                match_mode=match_mode,
+                dataset_name=str(dataset_path),
+                show_progress=show_progress,
+            )
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     return report
 

@@ -7,7 +7,7 @@ import sys
 
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
-from rag_assistant.evaluation.runner import run_ablation, run_evaluation
+from rag_assistant.evaluation.runner import run_ablation, run_answer_evaluation, run_evaluation
 from rag_assistant.generation.llm_client import LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
@@ -232,6 +232,70 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["chunk_id", "source"],
         default="chunk_id",
         help="Ground-truth matching mode: chunk_id (default) or source.",
+    )
+
+    answers_parser = subparsers.add_parser(
+        "eval-answers",
+        help="Evaluate full QA answers (citations, abstention, and LLM-as-judge).",
+    )
+    answers_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("eval/dev_set.jsonl"),
+        help="Path to evaluation JSONL dataset (default: eval/dev_set.jsonl).",
+    )
+    answers_parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("eval/reports/answers_dev.json"),
+        help="Output path for JSON answer evaluation report (default: eval/reports/answers_dev.json).",
+    )
+    answers_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=5,
+        help="Number of retrieved chunks in QA context (default: 5).",
+    )
+    answers_parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=None,
+        help="Candidate count per retriever for hybrid RRF.",
+    )
+    answers_parser.add_argument(
+        "--mode",
+        choices=["vector", "keyword", "hybrid"],
+        default="hybrid",
+        help="Retrieval mode (default: hybrid).",
+    )
+    answers_parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Override abstention similarity threshold.",
+    )
+    answers_parser.add_argument(
+        "--rewrite",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Rewrite the query with the configured LLM before retrieval.",
+    )
+    answers_parser.add_argument(
+        "--rerank",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Apply cross-encoder reranking over candidate_k results.",
+    )
+    answers_parser.add_argument(
+        "--no-judge",
+        action="store_true",
+        help="Skip LLM-as-judge scoring and run deterministic checks only.",
+    )
+    answers_parser.add_argument(
+        "--match-mode",
+        choices=["chunk_id", "source"],
+        default="chunk_id",
+        help="Ground-truth matching mode for retrieval hit check (default: chunk_id).",
     )
 
     ask_parser = subparsers.add_parser(
@@ -478,6 +542,48 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {variant:25s} -> {formatted}")
         print(f"JSON report saved to {args.out}")
         print(f"Markdown summary saved to {args.md_out}")
+        return 0
+
+    if args.command == "eval-answers":
+        apply_migrations()
+        report = run_answer_evaluation(
+            dataset_path=args.dataset,
+            output_path=args.out,
+            top_k=args.top_k,
+            candidate_k=args.candidate_k,
+            mode=args.mode,
+            abstention_threshold=args.threshold,
+            rewrite=args.rewrite,
+            rerank=args.rerank,
+            use_judge=not args.no_judge,
+            match_mode=args.match_mode,
+            show_progress=True,
+        )
+        summary = report["summary"]
+        print(
+            f"Evaluated {summary['total_questions']} questions "
+            f"({summary['answerable_questions']} answerable, "
+            f"{summary['unanswerable_questions']} unanswerable) from {args.dataset}:"
+        )
+        print(
+            f"  abstention_acc={summary['abstention_accuracy']:.4f}  "
+            f"unanswerable_acc={summary['unanswerable_abstention_accuracy']:.4f}  "
+            f"false_abstention={summary['false_abstention_rate']:.4f}"
+        )
+        print(
+            f"  citation_valid={summary['citation_validity_rate']:.4f}  "
+            f"answerable_cited={summary['answerable_citation_rate']:.4f}  "
+            f"retrieval_failures={summary['retrieval_failures']}  "
+            f"generation_failures={summary['generation_failures']}"
+        )
+        if summary["judged_count"]:
+            print(
+                f"  groundedness={summary['mean_groundedness']:.4f} "
+                f"(pass={summary['groundedness_pass_rate']:.4f})  "
+                f"citation_support={summary['mean_citation_support']:.4f} "
+                f"(pass={summary['citation_support_pass_rate']:.4f})"
+            )
+        print(f"Report saved to {args.out}")
         return 0
 
     if args.command == "ask":
