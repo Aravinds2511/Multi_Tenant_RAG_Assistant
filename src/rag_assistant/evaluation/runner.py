@@ -18,9 +18,12 @@ from rag_assistant.evaluation.retrieval_metrics import (
     mrr,
     recall_at_k,
 )
+from rag_assistant.generation.llm_client import LLMClient, get_llm_client
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 from rag_assistant.retrieval.hybrid import search_hybrid
 from rag_assistant.retrieval.keyword_search import search_keywords
+from rag_assistant.retrieval.query_rewriter import rewrite_query
+from rag_assistant.retrieval.reranker import Reranker, get_reranker
 from rag_assistant.retrieval.vector_search import SearchResult, search_vectors
 
 DEFAULT_K_VALUES = (5, 10)
@@ -344,6 +347,230 @@ def run_evaluation(
     if output_path is not None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    return report
+
+
+def _format_ablation_markdown(report: dict[str, Any]) -> str:
+    k = report["k"]
+    summary = report["summary"]
+    base = summary["hybrid_baseline"]
+    rerank = summary["hybrid_reranker"]
+    both = summary["hybrid_rewriter_reranker"]
+
+    lines = [
+        "# Step 2.9 Ablation Report: Query Rewriting & Reranking",
+        "",
+        f"- **Dataset:** `{report['dataset']}` ({report['answerable_questions']} answerable, "
+        f"{report['unanswerable_questions']} unanswerable)",
+        f"- **Match Mode:** `{report['match_mode']}` | **k:** `{k}` | **candidate_k:** `{report['candidate_k']}`",
+        f"- **Generated:** {report['generated_at']}",
+        "",
+        "## Comparison",
+        "",
+        f"| Variant | Hit@{k} | Recall@{k} | MRR@{k} | p50 (ms) | p95 (ms) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    labels = {
+        "hybrid_baseline": "Hybrid Baseline",
+        "hybrid_reranker": "Hybrid + Reranker",
+        "hybrid_rewriter_reranker": "Hybrid + Rewriter + Reranker",
+    }
+    for key, label in labels.items():
+        m = summary[key]
+        lines.append(
+            f"| {label} | {m[f'hit_rate@{k}']:.4f} | {m[f'recall@{k}']:.4f} | "
+            f"{m[f'mrr@{k}']:.4f} | {m['p50_latency_ms']:.2f} | {m['p95_latency_ms']:.2f} |"
+        )
+
+    rerank_gain = (rerank[f"mrr@{k}"] - base[f"mrr@{k}"]) + (
+        rerank[f"hit_rate@{k}"] - base[f"hit_rate@{k}"]
+    )
+    rewrite_gain = (both[f"mrr@{k}"] - rerank[f"mrr@{k}"]) + (
+        both[f"hit_rate@{k}"] - rerank[f"hit_rate@{k}"]
+    )
+
+    lines.extend(["", "## Decision", ""])
+    if rerank_gain > 0:
+        lines.append(
+            f"- **Reranker:** Keep (`Hit@{k}` {base[f'hit_rate@{k}']:.4f} -> {rerank[f'hit_rate@{k}']:.4f}, "
+            f"`MRR@{k}` {base[f'mrr@{k}']:.4f} -> {rerank[f'mrr@{k}']:.4f}, "
+            f"p95 {base['p95_latency_ms']:.2f}ms -> {rerank['p95_latency_ms']:.2f}ms)."
+        )
+    else:
+        lines.append(
+            f"- **Reranker:** Drop / keep optional (no net Hit@{k}/MRR@{k} gain over baseline)."
+        )
+
+    if rewrite_gain > 0:
+        lines.append(
+            f"- **Query Rewriter:** Keep (`Hit@{k}` {rerank[f'hit_rate@{k}']:.4f} -> {both[f'hit_rate@{k}']:.4f}, "
+            f"`MRR@{k}` {rerank[f'mrr@{k}']:.4f} -> {both[f'mrr@{k}']:.4f}, "
+            f"p95 {rerank['p95_latency_ms']:.2f}ms -> {both['p95_latency_ms']:.2f}ms)."
+        )
+    else:
+        lines.append(
+            f"- **Query Rewriter:** Keep disabled by default (adds latency "
+            f"p95 {rerank['p95_latency_ms']:.2f}ms -> {both['p95_latency_ms']:.2f}ms without improving Hit@{k}/MRR@{k})."
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def evaluate_ablation(
+    cases: Sequence[EvalCase],
+    conn: psycopg.Connection,
+    embedder: Embedder,
+    reranker: Reranker,
+    llm_client: LLMClient,
+    k: int = 5,
+    candidate_k: int = 20,
+    rrf_k: int = 60,
+    match_mode: str = "chunk_id",
+    dataset_name: str = "<memory>",
+) -> dict[str, Any]:
+    """Compare Hybrid Baseline vs. Hybrid+Reranker vs. Hybrid+Rewriter+Reranker."""
+    if k <= 0:
+        raise ValueError("k must be a positive integer.")
+    if candidate_k <= 0:
+        raise ValueError("candidate_k must be a positive integer.")
+    if match_mode not in ("chunk_id", "source"):
+        raise ValueError("match_mode must be 'chunk_id' or 'source'.")
+
+    fetch_k = max(candidate_k, k)
+    answerable_cases = [c for c in cases if c.answerable]
+    unanswerable_cases = [c for c in cases if not c.answerable]
+
+    def _run_hybrid(case: EvalCase, query_text: str, out_k: int) -> list[SearchResult]:
+        return search_hybrid(
+            query=query_text,
+            tenant_id=case.tenant_id,
+            top_k=out_k,
+            candidate_k=candidate_k,
+            rrf_k=rrf_k,
+            user_roles=list(case.user_roles) if case.user_roles is not None else None,
+            allowed_classifications=(
+                list(case.allowed_classifications)
+                if case.allowed_classifications is not None
+                else None
+            ),
+            embedder=embedder,
+            conn=conn,
+        )
+
+    def _variant_baseline(case: EvalCase) -> tuple[list[SearchResult], str | None]:
+        return _run_hybrid(case, case.question, k), None
+
+    def _variant_reranker(case: EvalCase) -> tuple[list[SearchResult], str | None]:
+        candidates = _run_hybrid(case, case.question, fetch_k)
+        return reranker.rerank(case.question, candidates, top_k=k), None
+
+    def _variant_rewriter_reranker(case: EvalCase) -> tuple[list[SearchResult], str | None]:
+        rewritten = rewrite_query(case.question, llm_client=llm_client)
+        candidates = _run_hybrid(case, rewritten, fetch_k)
+        return reranker.rerank(case.question, candidates, top_k=k), rewritten
+
+    variants: dict[str, Callable[[EvalCase], tuple[list[SearchResult], str | None]]] = {
+        "hybrid_baseline": _variant_baseline,
+        "hybrid_reranker": _variant_reranker,
+        "hybrid_rewriter_reranker": _variant_rewriter_reranker,
+    }
+
+    summary: dict[str, dict[str, float]] = {}
+    per_query: dict[str, list[dict[str, Any]]] = {}
+
+    for variant_name, fn in variants.items():
+        records: list[dict[str, Any]] = []
+        for case in answerable_cases:
+            start = time.perf_counter()
+            results, rewritten = fn(case)
+            latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            metrics = _metrics_for_case(results, case, (k,), match_mode)
+            record: dict[str, Any] = {
+                "id": case.id,
+                "tenant_id": case.tenant_id,
+                "query_type": case.query_type,
+                "question": case.question,
+                "retrieved_chunk_ids": [r.chunk_id for r in results],
+                "latency_ms": latency_ms,
+                "metrics": metrics,
+            }
+            if rewritten is not None:
+                record["rewritten_query"] = rewritten
+            records.append(record)
+        per_query[variant_name] = records
+        summary[variant_name] = _summarize_mode(records, (k,))
+
+    return {
+        "dataset": dataset_name,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "total_questions": len(cases),
+        "answerable_questions": len(answerable_cases),
+        "unanswerable_questions": len(unanswerable_cases),
+        "k": k,
+        "candidate_k": candidate_k,
+        "rrf_k": rrf_k,
+        "match_mode": match_mode,
+        "summary": summary,
+        "per_query": per_query,
+    }
+
+
+def run_ablation(
+    dataset_path: Path,
+    output_path: Path | None = None,
+    markdown_path: Path | None = None,
+    k: int = 5,
+    candidate_k: int = 20,
+    rrf_k: int = 60,
+    match_mode: str = "chunk_id",
+    database_url: str | None = None,
+    embedder: Embedder | None = None,
+    reranker: Reranker | None = None,
+    llm_client: LLMClient | None = None,
+    conn: psycopg.Connection | None = None,
+) -> dict[str, Any]:
+    """Run Step 2.9 ablation on a JSONL dataset and optionally write JSON and Markdown reports."""
+    cases = load_eval_cases(dataset_path)
+    active_embedder = embedder or get_embedder()
+    active_reranker = reranker or get_reranker()
+    active_llm = llm_client or get_llm_client()
+
+    if conn is not None:
+        report = evaluate_ablation(
+            cases=cases,
+            conn=conn,
+            embedder=active_embedder,
+            reranker=active_reranker,
+            llm_client=active_llm,
+            k=k,
+            candidate_k=candidate_k,
+            rrf_k=rrf_k,
+            match_mode=match_mode,
+            dataset_name=str(dataset_path),
+        )
+    else:
+        with get_connection(database_url) as managed_conn:
+            report = evaluate_ablation(
+                cases=cases,
+                conn=managed_conn,
+                embedder=active_embedder,
+                reranker=active_reranker,
+                llm_client=active_llm,
+                k=k,
+                candidate_k=candidate_k,
+                rrf_k=rrf_k,
+                match_mode=match_mode,
+                dataset_name=str(dataset_path),
+            )
+
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    if markdown_path is not None:
+        markdown_path.parent.mkdir(parents=True, exist_ok=True)
+        markdown_path.write_text(_format_ablation_markdown(report), encoding="utf-8")
 
     return report
 

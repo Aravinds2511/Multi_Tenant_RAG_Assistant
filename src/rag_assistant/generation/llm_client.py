@@ -38,6 +38,8 @@ def _post_json(
         raise LLMError(f"LLM HTTP {exc.code} from {url}: {detail}") from exc
     except urllib.error.URLError as exc:
         raise LLMError(f"Failed to reach LLM endpoint {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise LLMError(f"LLM request to {url} timed out after {timeout_seconds}s") from exc
 
     try:
         parsed = json.loads(raw)

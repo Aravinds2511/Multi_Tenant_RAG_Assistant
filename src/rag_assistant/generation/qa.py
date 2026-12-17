@@ -17,6 +17,8 @@ from rag_assistant.generation.prompts import (
 from rag_assistant.retrieval.embeddings import Embedder, get_embedder
 from rag_assistant.retrieval.hybrid import reciprocal_rank_fusion
 from rag_assistant.retrieval.keyword_search import search_keywords
+from rag_assistant.retrieval.query_rewriter import rewrite_query
+from rag_assistant.retrieval.reranker import Reranker, get_reranker
 from rag_assistant.retrieval.vector_search import SearchResult, search_vectors
 
 _CITATION_PATTERN = re.compile(r"\[chunk:\s*(\d+)\]")
@@ -233,19 +235,29 @@ def answer_question(
     question: str,
     tenant_id: str,
     top_k: int = 5,
-    candidate_k: int = 20,
+    candidate_k: int | None = None,
     mode: str = "hybrid",
     user_roles: list[str] | None = None,
     allowed_classifications: list[str] | None = None,
     abstention_threshold: float | None = None,
     require_citations: bool = True,
+    rewrite: bool | None = None,
+    rerank: bool | None = None,
     database_url: str | None = None,
     embedder: Embedder | None = None,
+    reranker: Reranker | None = None,
     llm_client: LLMClient | None = None,
     conn: psycopg.Connection | None = None,
 ) -> QAResponse:
     """Retrieve permission-filtered chunks and generate a grounded, cited answer."""
     settings = get_settings()
+    use_rewrite = settings.use_query_rewriter if rewrite is None else rewrite
+    use_rerank = settings.use_reranker if rerank is None else rerank
+    effective_candidate_k = (
+        (settings.rerank_candidate_k if use_rerank else 20)
+        if candidate_k is None
+        else candidate_k
+    )
     threshold = (
         settings.abstention_threshold
         if abstention_threshold is None
@@ -253,27 +265,41 @@ def answer_question(
     )
     active_llm = llm_client or get_llm_client(settings)
     active_embedder = embedder or (None if mode == "keyword" else get_embedder())
+    active_reranker = reranker or (get_reranker() if use_rerank else None)
+    search_query = rewrite_query(question, active_llm) if use_rewrite else question
+    retrieval_top_k = max(effective_candidate_k, top_k) if use_rerank else top_k
 
     def _run(active_conn: psycopg.Connection) -> QAResponse:
         results, gate_score = _retrieve_with_gate(
-            question=question,
+            question=search_query,
             tenant_id=tenant_id,
             mode=mode,
-            top_k=top_k,
-            candidate_k=candidate_k,
+            top_k=retrieval_top_k,
+            candidate_k=effective_candidate_k,
             user_roles=user_roles,
             allowed_classifications=allowed_classifications,
             embedder=active_embedder,
             conn=active_conn,
         )
+        effective_threshold = threshold
+        effective_gate = gate_score
+        if use_rerank and active_reranker is not None and results:
+            results = active_reranker.rerank(question, results, top_k=top_k)
+            if (
+                abstention_threshold is None
+                and settings.reranker_abstention_threshold is not None
+            ):
+                effective_threshold = settings.reranker_abstention_threshold
+                effective_gate = results[0].score if results else 0.0
+
         return generate_grounded_answer(
             question=question,
             results=results,
             tenant_id=tenant_id,
             llm_client=active_llm,
             retrieval_mode=mode,
-            gate_score=gate_score,
-            abstention_threshold=threshold,
+            gate_score=effective_gate,
+            abstention_threshold=effective_threshold,
             require_citations=require_citations,
         )
 

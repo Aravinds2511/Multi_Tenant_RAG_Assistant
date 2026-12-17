@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 384
     embedding_query_prefix: str | None = None
     reranker_model: str = "BAAI/bge-reranker-base"
+    use_reranker: bool = False
+    use_query_rewriter: bool = False
+    rerank_candidate_k: int = 20
+    reranker_abstention_threshold: float | None = None
     chunk_strategy: str = "structure"
     chunk_size: int = 400
     chunk_overlap: int = 60

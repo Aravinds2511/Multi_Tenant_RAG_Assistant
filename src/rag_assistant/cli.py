@@ -7,7 +7,7 @@ import sys
 
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
-from rag_assistant.evaluation.runner import run_evaluation
+from rag_assistant.evaluation.runner import run_ablation, run_evaluation
 from rag_assistant.generation.llm_client import LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.chunking import ChunkingConfig, chunk_document
@@ -15,6 +15,8 @@ from rag_assistant.ingestion.extractors import extract_document
 from rag_assistant.ingestion.pipeline import ingest_directory
 from rag_assistant.retrieval.hybrid import search_hybrid
 from rag_assistant.retrieval.keyword_search import search_keywords
+from rag_assistant.retrieval.query_rewriter import rewrite_query
+from rag_assistant.retrieval.reranker import get_reranker
 from rag_assistant.retrieval.vector_search import search_vectors
 
 
@@ -124,8 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument(
         "--candidate-k",
         type=int,
-        default=20,
-        help="Per-retriever candidate count for hybrid RRF fusion (default: 20).",
+        default=None,
+        help="Per-retriever candidate count for hybrid RRF fusion (default: 20, or RERANK_CANDIDATE_K when reranking).",
     )
     search_parser.add_argument(
         "--role",
@@ -141,6 +143,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["public", "internal", "confidential", "restricted"],
         default=None,
         help="Allowed document classification filter (repeatable).",
+    )
+    search_parser.add_argument(
+        "--rewrite",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Rewrite the query with the configured LLM before retrieval.",
+    )
+    search_parser.add_argument(
+        "--rerank",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Apply cross-encoder reranking over candidate_k results.",
     )
 
     eval_parser = subparsers.add_parser(
@@ -179,6 +193,47 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ground-truth matching mode: chunk_id (default) or source.",
     )
 
+    ablation_parser = subparsers.add_parser(
+        "eval-ablation",
+        help="Run Step 2.9 ablation (Hybrid vs. +Reranker vs. +Rewriter+Reranker).",
+    )
+    ablation_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("eval/dev_set.jsonl"),
+        help="Path to evaluation JSONL dataset (default: eval/dev_set.jsonl).",
+    )
+    ablation_parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("eval/reports/ablation.json"),
+        help="Output path for JSON ablation report (default: eval/reports/ablation.json).",
+    )
+    ablation_parser.add_argument(
+        "--md-out",
+        type=Path,
+        default=Path("eval/reports/ablation.md"),
+        help="Output path for Markdown ablation summary (default: eval/reports/ablation.md).",
+    )
+    ablation_parser.add_argument(
+        "--k",
+        type=int,
+        default=5,
+        help="Cutoff k for Hit@k, Recall@k, and MRR@k (default: 5).",
+    )
+    ablation_parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=20,
+        help="Stage-1 candidate count for hybrid RRF (default: 20).",
+    )
+    ablation_parser.add_argument(
+        "--match-mode",
+        choices=["chunk_id", "source"],
+        default="chunk_id",
+        help="Ground-truth matching mode: chunk_id (default) or source.",
+    )
+
     ask_parser = subparsers.add_parser(
         "ask",
         help="Ask a grounded question with citations and abstention.",
@@ -194,8 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     ask_parser.add_argument(
         "--candidate-k",
         type=int,
-        default=20,
-        help="Per-retriever candidate count for hybrid RRF (default: 20).",
+        default=None,
+        help="Per-retriever candidate count for hybrid RRF (default: 20, or RERANK_CANDIDATE_K when reranking).",
     )
     ask_parser.add_argument(
         "--mode",
@@ -223,6 +278,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="Override abstention similarity threshold.",
+    )
+    ask_parser.add_argument(
+        "--rewrite",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Rewrite the query with the configured LLM before retrieval.",
+    )
+    ask_parser.add_argument(
+        "--rerank",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Apply cross-encoder reranking over candidate_k results.",
     )
 
     return parser
@@ -310,31 +377,44 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "search":
         apply_migrations()
+        settings = get_settings()
+        use_rewrite = settings.use_query_rewriter if args.rewrite is None else args.rewrite
+        use_rerank = settings.use_reranker if args.rerank is None else args.rerank
+        candidate_k = (
+            (settings.rerank_candidate_k if use_rerank else 20)
+            if args.candidate_k is None
+            else args.candidate_k
+        )
+        search_query = rewrite_query(args.query) if use_rewrite else args.query
+        fetch_k = max(candidate_k, args.top_k) if use_rerank else args.top_k
+
         if args.mode == "vector":
             results = search_vectors(
-                query=args.query,
+                query=search_query,
                 tenant_id=args.tenant,
-                top_k=args.top_k,
+                top_k=fetch_k,
                 user_roles=args.roles,
                 allowed_classifications=args.classifications,
             )
         elif args.mode == "keyword":
             results = search_keywords(
-                query=args.query,
+                query=search_query,
                 tenant_id=args.tenant,
-                top_k=args.top_k,
+                top_k=fetch_k,
                 user_roles=args.roles,
                 allowed_classifications=args.classifications,
             )
         else:
             results = search_hybrid(
-                query=args.query,
+                query=search_query,
                 tenant_id=args.tenant,
-                top_k=args.top_k,
-                candidate_k=args.candidate_k,
+                top_k=fetch_k,
+                candidate_k=candidate_k,
                 user_roles=args.roles,
                 allowed_classifications=args.classifications,
             )
+        if use_rerank and results:
+            results = get_reranker().rerank(args.query, results, top_k=args.top_k)
         if not results:
             print("No matching chunks found.")
             return 0
@@ -376,6 +456,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Report saved to {args.out}")
         return 0
 
+    if args.command == "eval-ablation":
+        apply_migrations()
+        report = run_ablation(
+            dataset_path=args.dataset,
+            output_path=args.out,
+            markdown_path=args.md_out,
+            k=args.k,
+            candidate_k=args.candidate_k,
+            match_mode=args.match_mode,
+        )
+        print(
+            f"Ablation over {report['answerable_questions']} answerable questions "
+            f"from {args.dataset}:"
+        )
+        for variant, metrics in report["summary"].items():
+            formatted = "  ".join(
+                f"{name}={val:.2f}" if name.endswith("_ms") else f"{name}={val:.4f}"
+                for name, val in metrics.items()
+            )
+            print(f"  {variant:25s} -> {formatted}")
+        print(f"JSON report saved to {args.out}")
+        print(f"Markdown summary saved to {args.md_out}")
+        return 0
+
     if args.command == "ask":
         apply_migrations()
         try:
@@ -388,6 +492,8 @@ def main(argv: list[str] | None = None) -> int:
                 user_roles=args.roles,
                 allowed_classifications=args.classifications,
                 abstention_threshold=args.threshold,
+                rewrite=args.rewrite,
+                rerank=args.rerank,
             )
         except (LLMError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
