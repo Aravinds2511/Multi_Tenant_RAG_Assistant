@@ -307,8 +307,8 @@ def build_parser() -> argparse.ArgumentParser:
     ask_parser.add_argument(
         "--top-k",
         type=int,
-        default=5,
-        help="Number of retrieved evidence chunks (default: 5).",
+        default=8,
+        help="Number of retrieved evidence chunks (default: 8).",
     )
     ask_parser.add_argument(
         "--candidate-k",

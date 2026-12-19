@@ -58,7 +58,7 @@ class AskRequest(BaseModel):
 
     question: str = Field(..., min_length=1)
     tenant_id: str = Field(..., min_length=1)
-    top_k: int = Field(default=5, ge=1, le=50)
+    top_k: int = Field(default=8, ge=1, le=50)
     candidate_k: int | None = Field(default=None, ge=1, le=200)
     mode: Literal["vector", "keyword", "hybrid"] = "hybrid"
     user_roles: list[str] | None = None

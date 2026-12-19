@@ -1,4 +1,4 @@
-# RAG Assistant — Architectre and Design Decisions
+# RAG Assistant — Architecture and Design Decisions
 
 Evidence-backed answers to the 6 core architecture and evaluation questions from `requirements.md`.
 
@@ -36,7 +36,7 @@ We separate **retrieval evaluation** from **answer evaluation** on disjoint `eva
 ## 4. How do you prevent cross-tenant leakage?
 
 - **Database-level & query-time enforcement:**
-  - Every `documents` and `chunks` row stores `tenant_id`, `classification`, and `allowed_roles`.
+  - Every `documents` row stores `tenant_id`, `classification`, and `allowed_roles` (and every `chunks` row stores `tenant_id`, joined to `documents` on `(document_id, tenant_id)`).
   - Both `search_vectors` and `search_keywords` (and therefore `search_hybrid`) apply **mandatory pre-retrieval SQL `WHERE` filters** (`tenant_id = %s`, `classification = ANY(...)`, and `allowed_roles && ...`) **inside the database query before ranking/fusion** — never post-filtering in Python after retrieval.
 - **Verification:** Covered by `tests/test_permissions.py` (verifying `tenant_alpha` cannot retrieve `tenant_beta` chunks, and role/classification restrictions block unauthorized documents even on exact keyword/vector matches).
 
@@ -52,7 +52,7 @@ We use **two-layer abstention** plus citation verification in `generate_grounded
 
 ## 6. How would you handle a corpus that changes daily?
 
-- **Incremental, idempotent ingestion (already implemented):** `ingest_directory` computes a `SHA-256` hash per file (`documents.file_hash`) and skips unchanged files (`status = 'skipped'`), while re-chunking/re-embedding modified files transactionally.
+- **Incremental, idempotent ingestion (already implemented):** `ingest_directory` computes a `SHA-256` hash per file (`documents.content_hash`) and skips unchanged files (`status = 'skipped'`), while re-chunking/re-embedding modified files transactionally.
 - **Production extensions for daily scale:**
   - **Delete / tombstone handling:** Detect files removed from source storage and cascade-delete or soft-delete stale `documents`/`chunks` rows.
   - **Async background workers:** Offload `POST /ingest` to a task queue (e.g., Celery/ARQ/Dramatiq) so large PDF/DOCX batches do not block API requests.

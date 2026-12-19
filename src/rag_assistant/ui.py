@@ -42,7 +42,7 @@ def main() -> None:
         st.header("Query Settings")
         tenant_id = st.selectbox("Tenant", options=tenants, index=0)
         mode = st.selectbox("Retrieval Mode", options=["hybrid", "vector", "keyword"], index=0)
-        top_k = st.slider("Top-K Chunks", min_value=1, max_value=15, value=5)
+        top_k = st.slider("Top-K Chunks", min_value=1, max_value=15, value=8)
         roles_raw = st.text_input("User Roles (comma-separated)", value="")
         class_raw = st.text_input("Allowed Classifications (comma-separated)", value="")
         rewrite = st.checkbox("Query Rewriter", value=settings.use_query_rewriter)

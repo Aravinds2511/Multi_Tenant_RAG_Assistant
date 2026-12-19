@@ -111,22 +111,22 @@ uv run rag eval-answers --dataset eval/test_set.jsonl --out eval/reports/answers
 
 *Decision:* Keep both reranker and query rewriter disabled by default (`USE_RERANKER=false`, `USE_QUERY_REWRITER=false`) because neither improved `Hit@5` or `MRR@5` while adding significant CPU/LLM latency.
 
-### 3. Step 2.10 Answer Evaluation (Dev Before vs. Held-Out `test_set.jsonl` After)
-Evaluated with `nvidia/nemotron-3-ultra-550b-a55b:free` (OpenRouter). After auditing `dev_set.jsonl` (`eval/reports/failure_analysis.md`), we increased QA default `top_k` from `5` to `8` (`candidate_k=30`) to fix multi-chunk truncation and updated `JUDGE_SYSTEM_PROMPT` to check question completeness.
+### 3. Step 2.10 Answer Evaluation (Dev Before/After vs. Held-Out `test_set.jsonl`)
+Evaluated with `nvidia/nemotron-3-ultra-550b-a55b:free` (OpenRouter). After auditing `dev_set.jsonl` (`eval/reports/failure_analysis.md`), we increased QA default `top_k` from `5` to `8` (`candidate_k=30`) to fix multi-chunk truncation (recovering both missing chunks on `dev_020`) and updated `JUDGE_SYSTEM_PROMPT` to check question completeness. On the dev re-run, `dev_018` abstained strictly because two expected chunks (`675`, `678`) remained outside `top_k=8` (`unanswerable` abstention stayed `6/6`).
 
-| Metric | `dev_set.jsonl` (Before, `top_k=5`) | `test_set.jsonl` (After, `top_k=8`) |
-| --- | ---: | ---: |
-| Total Questions (Answerable / Unanswerable) | `28` (`22` / `6`) | `18` (`14` / `4`) |
-| Abstention Accuracy (overall) | `1.0000` (`28/28`) | `1.0000` (`18/18`) |
-| Unanswerable Abstention Accuracy | `1.0000` (`6/6`) | `1.0000` (`4/4`) |
-| False Abstention Rate | `0.0000` (`0/22`) | `0.0000` (`0/14`) |
-| Citation Validity Rate | `1.0000` | `1.0000` |
-| Answerable Citation Rate | `1.0000` | `1.0000` |
-| Mean Groundedness (1–5) | `5.0000` | `5.0000` (pass: `1.0000`) |
-| Mean Citation Support (1–5) | `5.0000` | `5.0000` (pass: `1.0000`) |
-| Retrieval Failures | `1` (`dev_006`) | `0` |
-| Generation Failures | `0` | `0` |
-| p50 / p95 Latency (ms) | `7450.29` / `16423.85` | `9120.96` / `30359.84` |
+| Metric | `dev_set.jsonl` (Before, `top_k=5`) | `dev_set.jsonl` (After, `top_k=8`) | `test_set.jsonl` (After, `top_k=8`) |
+| --- | ---: | ---: | ---: |
+| Total Questions (Answerable / Unanswerable) | `28` (`22` / `6`) | `28` (`22` / `6`) | `18` (`14` / `4`) |
+| Abstention Accuracy (overall) | `1.0000` (`28/28`) | `0.9643` (`27/28`) | `1.0000` (`18/18`) |
+| Unanswerable Abstention Accuracy | `1.0000` (`6/6`) | `1.0000` (`6/6`) | `1.0000` (`4/4`) |
+| False Abstention Rate | `0.0000` (`0/22`) | `0.0455` (`1/22`) | `0.0000` (`0/14`) |
+| Citation Validity Rate | `1.0000` | `1.0000` | `1.0000` |
+| Answerable Citation Rate | `1.0000` | `0.9545` | `1.0000` |
+| Mean Groundedness (1–5) | `5.0000` | `5.0000` (`21` judged) | `5.0000` (pass: `1.0000`) |
+| Mean Citation Support (1–5) | `5.0000` | `5.0000` (`21` judged) | `5.0000` (pass: `1.0000`) |
+| Retrieval Failures | `1` (`dev_006`) | `1` (`dev_006`) | `0` |
+| Generation Failures | `0` | `1` (`dev_018`) | `0` |
+| p50 / p95 Latency (ms) | `7450.29` / `16423.85` | `8597.36` / `20829.47` | `9120.96` / `30359.84` |
 
 ---
 
