@@ -253,8 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     answers_parser.add_argument(
         "--top-k",
         type=int,
-        default=5,
-        help="Number of retrieved chunks in QA context (default: 5).",
+        default=8,
+        help="Number of retrieved chunks in QA context (default: 8).",
     )
     answers_parser.add_argument(
         "--candidate-k",

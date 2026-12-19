@@ -154,6 +154,15 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
             base_url=cfg.llm_base_url or "https://api.openai.com/v1",
             timeout_seconds=cfg.llm_timeout_seconds,
         )
+    if provider == "openrouter":
+        if not cfg.llm_api_key:
+            raise ValueError("LLM_API_KEY is required when LLM_PROVIDER=openrouter.")
+        return OpenAIClient(
+            model=cfg.llm_model,
+            api_key=cfg.llm_api_key,
+            base_url=cfg.llm_base_url or "https://openrouter.ai/api/v1",
+            timeout_seconds=cfg.llm_timeout_seconds,
+        )
     if provider == "gemini":
         if not cfg.llm_api_key:
             raise ValueError("LLM_API_KEY is required when LLM_PROVIDER=gemini.")

@@ -1,8 +1,10 @@
 """Optional LLM-based query rewriter for retrieval."""
 
 import logging
+from typing import TYPE_CHECKING
 
-from rag_assistant.generation.llm_client import LLMClient, LLMError, get_llm_client
+if TYPE_CHECKING:
+    from rag_assistant.generation.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -19,12 +21,14 @@ Rules:
 
 def rewrite_query(
     query: str,
-    llm_client: LLMClient | None = None,
+    llm_client: "LLMClient | None" = None,
 ) -> str:
     """Rewrite a user query for retrieval, falling back to the original query on failure."""
     stripped = query.strip()
     if not stripped:
         return query
+
+    from rag_assistant.generation.llm_client import LLMError, get_llm_client
 
     client = llm_client or get_llm_client()
     try:

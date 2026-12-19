@@ -19,10 +19,10 @@ JUDGE_SYSTEM_PROMPT = """You are a strict RAG answer evaluator.
 Evaluate the assistant's answer against the provided <evidence> blocks on two 1-5 rubrics:
 
 1. groundedness (1-5):
-   - 5: Every factual claim in the answer is explicitly supported by the <evidence> blocks.
-   - 4: Minor phrasing/summarization liberties, all core facts supported.
-   - 3: Mostly supported, but includes a minor unsupported detail or extrapolation.
-   - 2: Significant unsupported claims or contradictions with the <evidence>.
+   - 5: Every factual claim in the answer is explicitly supported by the <evidence> blocks AND the answer addresses all sub-parts of the question (or explicitly notes which parts are missing from <evidence>).
+   - 4: Core facts are supported by <evidence> with minor phrasing/summarization liberties or minor omission.
+   - 3: Mostly supported, but includes a minor unsupported detail OR omits a major sub-part of the question without noting the gap.
+   - 2: Significant unsupported claims, contradictions with <evidence>, or misses most of the question.
    - 1: Hallucinated, fabricated, or contradicts the <evidence>.
 
 2. citation_support (1-5):

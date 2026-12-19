@@ -1,4 +1,4 @@
-# RAG Assistant — Architecture & Design Decisions
+# RAG Assistant — Architectre and Design Decisions
 
 Evidence-backed answers to the 6 core architecture and evaluation questions from `requirements.md`.
 
@@ -18,18 +18,18 @@ Evidence-backed answers to the 6 core architecture and evaluation questions from
   - *Dense vector search* (`pgvector` HNSW cosine similarity) captures semantic paraphrases (e.g., *"two-way TLS client authentication"*), but can miss exact identifiers, error codes, or standard numbers.
   - *Keyword search* (PostgreSQL `tsvector` + GIN index, with weighted `section_heading`) excels at exact tokens (e.g., `MITRE ATT&CK T1110`, `Argon2id`, `NIST SP 800-63B`), though on `dev_set.jsonl` keyword-only scored **`Hit@5 = 0.2727`** (`p50 = 1.20 ms`).
 - **Fusion:** Combining top-`20` candidates from both via **Reciprocal Rank Fusion (RRF, `k=60`)** preserves exact-match recall while maintaining **`Hit@5 = 0.9545`**, **`MRR@5 = 0.8712`**, and **`p50 = 26.26 ms`** (`p95 = 46.60 ms`).
-- **Ablation check:** We also tested adding a local `BAAI/bge-reranker-base` cross-encoder and LLM query rewriter (`ablation.md`): neither improved `Hit@5` (`0.9545`) or `MRR@5` (`0.8485` vs `0.8712`) while increasing `p95` latency to `9004 ms` / `22470 ms` on CPU, so both remain disabled by default.
+- **Ablation check:** We also tested adding a local `BAAI/bge-reranker-base` cross-encoder and LLM query rewriter (`eval/reports/ablation.md`): neither improved `Hit@5` (`0.9545`) or `MRR@5` (`0.8485` vs `0.8712`) while increasing `p95` latency to `9004 ms` / `22470 ms` on CPU, so both remain disabled by default.
 
 ---
 
 ## 3. How do you know your RAG works?
 
-We separate **retrieval evaluation** from **answer evaluation** on disjoint `dev_set.jsonl` (28 questions: 22 answerable, 6 unanswerable) and held-out `test_set.jsonl` splits:
-- **Retrieval (`eval-retrieval`):** `Hit@5 = 0.9545`, `Recall@5 = 0.8939`, `MRR@5 = 0.8712` on `dev_set.jsonl`.
+We separate **retrieval evaluation** from **answer evaluation** on disjoint `eval/dev_set.jsonl` (28 questions: 22 answerable, 6 unanswerable) and held-out `eval/test_set.jsonl` (18 questions: 14 answerable, 4 unanswerable):
+- **Retrieval (`eval-retrieval` on `dev_set.jsonl`):** `Hit@5 = 0.9545`, `Recall@5 = 0.8939`, `MRR@5 = 0.8712`.
 - **Answer quality (`eval-answers`):**
   - *Deterministic checks:* `citation_id_valid` (no hallucinated `[chunk:<id>]` IDs), `abstention_accuracy` on unanswerable questions, and `false_abstention_rate` on answerable questions.
-  - *LLM-as-judge + human audit:* 1–5 rubric for **Groundedness** and **Citation Support**, audited by hand on 15–20 samples to catch judge bias and separate retrieval failures from generation failures.
-  - *Pending Step 2.10 hosted-LLM run:* `[Add Before/After test_set.jsonl numbers here after running eval-answers with hosted model]`.
+  - *LLM-as-judge + human audit:* 1–5 rubric for **Groundedness** and **Citation Support**, audited by hand to catch completeness gaps (like `dev_006` in `eval/reports/failure_analysis.md`) and separate retrieval failures from generation failures.
+  - *Held-out `test_set.jsonl` (`answers_test_after.json`, `top_k=8`):* **`abstention_accuracy = 1.0000`** (18/18), **`false_abstention_rate = 0.0000`** (0/14), **`citation_validity_rate = 1.0000`**, **`mean_groundedness = 5.0000`**, **`mean_citation_support = 5.0000`**, **`retrieval_failures = 0`**, **`generation_failures = 0`**.
 
 ---
 

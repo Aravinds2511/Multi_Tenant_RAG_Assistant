@@ -1,0 +1,1765 @@
+{
+  "dataset": "eval/dev_set.jsonl",
+  "generated_at": "2026-12-18T05:59:21.899475+00:00",
+  "mode": "hybrid",
+  "top_k": 5,
+  "candidate_k": null,
+  "match_mode": "chunk_id",
+  "use_judge": true,
+  "summary": {
+    "total_questions": 28,
+    "answerable_questions": 22,
+    "unanswerable_questions": 6,
+    "abstention_accuracy": 1.0,
+    "unanswerable_abstention_accuracy": 1.0,
+    "false_abstention_rate": 0.0,
+    "citation_validity_rate": 1.0,
+    "answerable_citation_rate": 1.0,
+    "judged_count": 22,
+    "mean_groundedness": 5.0,
+    "groundedness_pass_rate": 1.0,
+    "mean_citation_support": 5.0,
+    "citation_support_pass_rate": 1.0,
+    "retrieval_failures": 1,
+    "generation_failures": 0,
+    "p50_latency_ms": 7450.29,
+    "p95_latency_ms": 16423.85
+  },
+  "per_query": [
+    {
+      "id": "dev_001",
+      "tenant_id": "alpha",
+      "query_type": "exact",
+      "question": "What does MITRE ATT&CK T1110 cover regarding password guessing and credential stuffing?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        33
+      ],
+      "retrieved_chunk_ids": [
+        33,
+        51,
+        285,
+        236,
+        284
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 33,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 51,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 285,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 236,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 284,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        33
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately reflects the evidence in chunk 33, which explicitly states that MITRE ATT&CK T1110 includes Password Guessing, Password Spraying, and Credential Stuffing.",
+      "judge_error": null,
+      "answer": "According to the provided evidence, MITRE ATT&CK T1110 \u2013 Brute Force includes Password Guessing, Password Spraying, and Credential Stuffing [chunk:33].",
+      "latency_ms": 5046.28
+    },
+    {
+      "id": "dev_002",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "How does two-way TLS client authentication validate a user during the handshake?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        48
+      ],
+      "retrieved_chunk_ids": [
+        48,
+        49,
+        327,
+        161,
+        295
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 48,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 49,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 327,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 161,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 295,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        48
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately reflects the evidence in chunk 48, describing the two-way TLS handshake, certificate validation against a CA, and the requirement for a user-specific certificate installed in the browser.",
+      "judge_error": null,
+      "answer": "Two-way TLS client authentication validates a user during the handshake by having both the browser and server exchange their TLS certificates. The server authenticates the user by receiving the client's certificate and validating it against a third-party Certificate Authority (CA) or its own CA. For this to work, the server must first provide the user with a certificate generated specifically for them, with subject values assigned to identify the user; the user then installs this certificate in their browser for use with the website [chunk:48].",
+      "latency_ms": 7450.29
+    },
+    {
+      "id": "dev_003",
+      "tenant_id": "alpha",
+      "query_type": "exact",
+      "question": "What is the difference between FIDO UAF and U2F authentication protocols?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        72
+      ],
+      "retrieved_chunk_ids": [
+        72,
+        203,
+        314,
+        125,
+        134
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 72,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 203,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 314,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 125,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 134,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        72
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately summarizes the differences between FIDO UAF and U2F as described in the evidence, and the citation correctly references the supporting chunk.",
+      "judge_error": null,
+      "answer": "FIDO UAF (Universal Authentication Framework) focuses on **passwordless authentication**, leveraging device capabilities such as fingerprint sensors, face/voice biometrics, Trusted Execution Environments (TEEs), and Secure Elements (SEs). It works with both native and web applications [chunk:72].\n\nFIDO U2F (Universal Second Factor) **augments password-based authentication** by adding a hardware token (typically USB) that stores cryptographic keys for signing. The same token can serve as a second factor for multiple applications. U2F works with web applications and provides **phishing protection** by binding credentials to the website URL. U2F-only tokens depend on the P-256 curve [chunk:72].",
+      "latency_ms": 10826.91
+    },
+    {
+      "id": "dev_004",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "When should an application prefer ABAC or ReBAC over RBAC?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        92
+      ],
+      "retrieved_chunk_ids": [
+        93,
+        92,
+        94,
+        97,
+        96
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 93,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 92,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0318
+        },
+        {
+          "chunk_id": 94,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0317
+        },
+        {
+          "chunk_id": 97,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0315
+        },
+        {
+          "chunk_id": 96,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.031
+        }
+      ],
+      "cited_chunk_ids": [
+        93,
+        94,
+        96,
+        97
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims in the answer are explicitly supported by the cited evidence chunks, and each citation accurately points to the relevant supporting text.",
+      "judge_error": null,
+      "answer": "Applications should prefer ABAC or ReBAC over RBAC when they need:\n\n- **Fine\u2011grained, complex Boolean logic** that goes beyond simple role presence/absence, such as object\u2011level or horizontal access control decisions requiring multiple factors [chunk:93].\n- **Dynamic or environmental attributes** (e.g., time of day, device type, geographic location, training status) that RBAC cannot easily express [chunk:94].\n- **Relationship\u2011based permissions** where access depends on direct user\u2011object relationships (e.g., \u201ccreator of a post\u201d) and algebraic policy operators (AND, NOT) [chunk:94].\n- **Better adherence to least\u2011privilege principles** because ABAC/ReBAC can evaluate many more attributes and conditions than RBAC [chunk:94].\n- **Easier long\u2011term management** as the system scales: ABAC/ReBAC are more expressive, reflect real\u2011world concerns, are simpler to update when access\u2011control needs change, and encourage separation of policy management from enforcement [chunk:96][chunk:97].",
+      "latency_ms": 15098.33
+    },
+    {
+      "id": "dev_005",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "Why should authorization checks also be enforced on static resources?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        100
+      ],
+      "retrieved_chunk_ids": [
+        100,
+        101,
+        84,
+        89,
+        91
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 100,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 101,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 84,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 89,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 91,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        100
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer fully reflects the content of evidence block 100 and cites it correctly.",
+      "judge_error": null,
+      "answer": "Authorization checks must be enforced on static resources because they are often overlooked yet can expose sensitive data if left unprotected. Unprotected static resources are a known problem for web applications and, increasingly, for cloud storage (e.g., Amazon S3 buckets). Static resources should be incorporated into access control policies, as the required protection level depends on the data they contain\u2014some may be public while others need highly restrictive access. A formal data classification scheme can help determine appropriate controls, and static resources should ideally be protected using the same access control logic and mechanisms applied to other application resources [chunk:100].",
+      "latency_ms": 14164.66
+    },
+    {
+      "id": "dev_006",
+      "tenant_id": "alpha",
+      "query_type": "multi_chunk",
+      "question": "What usability and accessibility considerations does NIST SP 800-63B-4 define for biometrics, disabilities, and small form-factor authenticators?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": false,
+      "failure_stage": "retrieval",
+      "expected_chunk_ids": [
+        266,
+        267,
+        268
+      ],
+      "retrieved_chunk_ids": [
+        249,
+        125,
+        262,
+        112,
+        247
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 249,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 125,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 262,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 112,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 247,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        262,
+        249
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims in the answer are directly supported by the cited evidence chunks, and the citations accurately reference the relevant sections.",
+      "judge_error": null,
+      "answer": "Based on the provided evidence, NIST SP 800-63B-4 addresses the following usability and accessibility considerations:\n\n**Biometrics** \n- The document provides a high\u2011level overview of general usability considerations for biometrics in Section 8.1.4, noting that a more detailed discussion is available in a separate reference ([UsabilityBiometrics]) [chunk:262]. \n- It states that \u201cuser familiarity and practice with the device improve performance for all modalities\u201d and that \u201cdevice affordances (i.e., properties of a device that allow a user to perform an action)\u201d are relevant [chunk:262].\n\n**Disabilities** \n- Section 508 of the Rehabilitation Act of 1973 requires federal agencies to make electronic and information technology accessible to people with disabilities. While the guidelines do not directly assert Section 508 requirements, identity service providers are expected to comply with Section 508 provisions [chunk:249]. \n- Beyond compliance, federal agencies and their service providers are generally expected to design services and systems with the experiences of people with disabilities in mind to ensure accessibility is prioritized throughout identity system life cycles [chunk:249].\n\n**Small form\u2011factor authenticators** \n- The guidelines highlight that a font size suitable for a desktop environment may force text to scroll off a small OTP authenticator screen, illustrating the need to consider display constraints [chunk:249]. \n- Performing a usability evaluation on the selected authenticator with representative users, realistic goals and tasks, and appropriate contexts of use is identified as a critical component of implementation [chunk:249].\n\n[chunk:249] [chunk:262]",
+      "latency_ms": 14668.84
+    },
+    {
+      "id": "dev_007",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "What does NIST SP 800-63B-4 say about manufacturer attestation for syncable authenticators?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        297
+      ],
+      "retrieved_chunk_ids": [
+        297,
+        125,
+        112,
+        107,
+        189
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 297,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 125,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 112,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 107,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 189,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        297
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims in the answer are explicitly supported by evidence chunk 297, and every citation accurately references that chunk.",
+      "judge_error": null,
+      "answer": "NIST SP 800-63B-4 states that for federal enterprise use cases, agencies **SHOULD implement attestation capabilities** based on platform provider functionality, which would take the form of a **manufacturer attestation** where the relying party (RP) requests identifying information about the authenticator [chunk:297].\n\nHowever, the guidance emphasizes that **the unavailability of attestations SHOULD NOT block the use of syncable authenticators for broad public-facing applications**, because limited availability in consumer products could push users toward less secure, phishing-vulnerable options (e.g., PSTN-based out-of-band authentication) [chunk:297].\n\nWhile WebAuthn responses provide authentication transaction metadata (such as the User Verified flag), **attestation can provide stronger assurance of the authenticator's characteristics**, and RPs **SHOULD use attestation to determine their level of confidence in a syncable authenticator when attestations are available** [chunk:297].\n\nAgencies **SHALL evaluate use cases for syncable authenticators** and determine appropriate access policy decisions based on the flag and attestation data returned, which may be incomplete or inconsistent with resource access requirements [chunk:297].",
+      "latency_ms": 16423.85
+    },
+    {
+      "id": "dev_008",
+      "tenant_id": "alpha",
+      "query_type": "multi_chunk",
+      "question": "How do pre-hashing and post-hashing peppering strategies differ when storing passwords?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        336,
+        338,
+        339
+      ],
+      "retrieved_chunk_ids": [
+        338,
+        339,
+        336,
+        337,
+        333
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 338,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 339,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 336,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 337,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 333,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        338,
+        339
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "Answer accurately describes both peppering strategies with correct citations to supporting evidence.",
+      "judge_error": null,
+      "answer": "**Pre-hashing peppering** adds the pepper to the password *before* it is processed by the password hashing algorithm; the resulting hash is then stored. The pepper should be a securely generated random value [chunk:338].\n\n**Post-hashing peppering** first hashes the password normally with a password hashing algorithm, then hashes that resulting hash again using an HMAC (e.g., HMAC\u2011SHA256, HMAC\u2011SHA512) before storage. In this approach the pepper serves as the HMAC key and must be generated according to the HMAC algorithm\u2019s requirements [chunk:339].",
+      "latency_ms": 7161.56
+    },
+    {
+      "id": "dev_009",
+      "tenant_id": "alpha",
+      "query_type": "exact",
+      "question": "What are the three main cost parameters of Argon2id (m, t, and p)?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        343
+      ],
+      "retrieved_chunk_ids": [
+        343,
+        332,
+        345,
+        351,
+        356
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 343,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 332,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 345,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 351,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 356,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        343
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately lists the three Argon2id cost parameters with correct descriptions and cites the exact evidence chunk that defines them.",
+      "judge_error": null,
+      "answer": "The three main cost parameters of Argon2id are:\n- **m**: total memory in KiB\n- **t**: the number of passes\n- **p**: the degree of parallelism [chunk:343]",
+      "latency_ms": 9060.26
+    },
+    {
+      "id": "dev_010",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "How does a session renewal timeout work independently of idle timeout?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        405
+      ],
+      "retrieved_chunk_ids": [
+        405,
+        403,
+        401,
+        415,
+        229
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 405,
+          "filename": "Session_Management_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 403,
+          "filename": "Session_Management_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 401,
+          "filename": "Session_Management_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 415,
+          "filename": "Session_Management_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 229,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        405
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately summarizes the renewal timeout mechanism from the evidence with precise citations.",
+      "judge_error": null,
+      "answer": "A renewal timeout regenerates the session ID after a fixed period since the session was initially created, regardless of user activity. It operates \u201cindependently of the session activity and, therefore, of the idle timeout\u201d [chunk:405]. When the renewal timeout expires, the application issues a new session ID while the old one remains valid for a brief safety interval; once the client switches to the new ID, the previous ID is invalidated [chunk:405]. This periodic ID rotation limits the window an attacker could use a stolen session ID, even while the legitimate session stays active [chunk:405].",
+      "latency_ms": 9636.31
+    },
+    {
+      "id": "dev_011",
+      "tenant_id": "alpha",
+      "query_type": "semantic",
+      "question": "What are GitLab's five security operating principles?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        425
+      ],
+      "retrieved_chunk_ids": [
+        425,
+        430,
+        429,
+        428,
+        427
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 425,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 430,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 429,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 428,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 427,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        425
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately lists all five security operating principles with supporting details directly from the evidence, and all citations correctly reference chunk 425.",
+      "judge_error": null,
+      "answer": "Based on the provided evidence, GitLab's five security operating principles are:\n\n1. **Accelerate business success** \u2013 with a focus on prioritizing \"boring\", iterative solutions that minimize risk; finding ways to say Yes; understanding goals before recommending solutions; and using GitLab first [chunk:425]\n\n2. **Efficient operations** \u2013 with a focus on technical controls over handbook rules; leveraging automation first (robots over humans); responsible decisions (Spending, Tooling, Staffing, etc.) over low ROI decisions; and reusable or repeatable over singular solutions [chunk:425]\n\n3. **Transparency** \u2013 with a focus on responsible protection of MNPI (material non-public information); evangelizing dogfooding of GitLab publicly; leading with metrics; and balancing security with usefulness [chunk:425]\n\n4. **Risk Reduction** \u2013 with a focus on secure by default; preventative controls over detective controls; solving root causes over treating symptoms; and visibility through Coverage, Discoverability, Observability [chunk:425]\n\n5. **Collaborative Culture** \u2013 with a focus on working together on common solutions; solving shared problems with shared solutions; simplifying language for everyone to understand; avoiding security jargon; and seeking opportunities to help others succeed [chunk:425]\n\nThe document also mentions \"Scaling through enablement and usage of AI\" as an additional focus area [chunk:425].",
+      "latency_ms": 14128.14
+    },
+    {
+      "id": "dev_012",
+      "tenant_id": "alpha",
+      "query_type": "exact",
+      "question": "What is the panic@gitlab.com email address used for when Slack is unavailable?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        432
+      ],
+      "retrieved_chunk_ids": [
+        432,
+        431,
+        429,
+        160,
+        76
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 432,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 431,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 429,
+          "filename": "gitlab_security_practices.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 160,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 76,
+          "filename": "Authentication_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        432
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately reflects the evidence in chunk 432, which states the panic@gitlab.com email is for team members when Slack is inaccessible and immediate security response is required.",
+      "judge_error": null,
+      "answer": "The panic@gitlab.com email address is provided for GitLab team members to use when Slack is inaccessible and immediate security response is required [chunk:432].",
+      "latency_ms": 4493.86
+    },
+    {
+      "id": "dev_013",
+      "tenant_id": "beta",
+      "query_type": "exact",
+      "question": "What filename extension bypass techniques like .jpg.php or null bytes should file upload validation block?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        455
+      ],
+      "retrieved_chunk_ids": [
+        455,
+        481,
+        459,
+        450,
+        458
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 455,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 481,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 459,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 450,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 458,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        455
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "Answer accurately lists all bypass techniques from evidence 455 with correct citations.",
+      "judge_error": null,
+      "answer": "Based on the File Upload Cheat Sheet, file upload validation should block the following filename extension bypass techniques:\n\n- **Double extensions** \u2013 e.g., `.jpg.php` where the regex `\\.jpg` is circumvented [chunk:455]\n- **Null bytes** \u2013 e.g., `.php%00.jpg` where `.jpg` gets truncated and `.php` becomes the new extension [chunk:455]\n- **Case manipulation** \u2013 e.g., `.pHp`, `.phP` to bypass case-sensitive blocklist filters [chunk:455]\n- **Alternative extensions** mapped to the same server-side interpreter \u2013 e.g., `.phtml`, `.php5`, `.pht` for PHP; `.jsp`/`.jspx`, `.asp`/`.aspx` for Java/.NET [chunk:455]\n- **Windows NTFS Alternate Data Streams** \u2013 e.g., `shell.asp:.jpg` or `shell.php::$DATA` where the colon is interpreted as a stream separator; reject any filename containing a colon (`:`) [chunk:455]",
+      "latency_ms": 8641.13
+    },
+    {
+      "id": "dev_014",
+      "tenant_id": "beta",
+      "query_type": "multi_chunk",
+      "question": "Where should uploaded files be stored by security priority, and what web server configuration file risks exist in the upload directory?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        466,
+        467
+      ],
+      "retrieved_chunk_ids": [
+        467,
+        466,
+        468,
+        454,
+        472
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 467,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 466,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 468,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 454,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 472,
+          "filename": "File_Upload_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        466,
+        467
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims are directly supported by the cited evidence chunks with accurate citations.",
+      "judge_error": null,
+      "answer": "**File storage priority (from highest to lowest security):**\n\n1. **Different host** \u2013 complete segregation between the application server and the file\u2011storage host [chunk:466]. \n2. **Outside the webroot** \u2013 only administrative access allowed [chunk:466]. \n3. **Inside the webroot** \u2013 write\u2011only permissions; if read access is required, enforce strict controls (e.g., internal IP, authorized users) [chunk:466].\n\n**Web server configuration file risk in the upload directory:** \nAn attacker may upload a server configuration file such as `.htaccess` (Apache) or `web.config` (IIS). If the web server permits per\u2011directory configuration overrides, that file can remap harmless extensions to be executed by the server, turning the upload directory into an execution vector [chunk:467]. \n\n**Mitigation:** Disable per\u2011directory overrides on upload directories at the web server level (e.g., Apache `AllowOverride None`, locked IIS handler mappings) in addition to storing files outside the webroot [chunk:467].",
+      "latency_ms": 12678.13
+    },
+    {
+      "id": "dev_015",
+      "tenant_id": "beta",
+      "query_type": "semantic",
+      "question": "Why should request size and parser nesting depth limits be enforced before parsing JSON input?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        476
+      ],
+      "retrieved_chunk_ids": [
+        476,
+        570,
+        477,
+        488,
+        587
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 476,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 570,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 477,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 488,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 587,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        476
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer correctly states that request size and parser nesting depth limits must be enforced before parsing JSON because a schema check after parsing cannot protect a parser that has already exhausted resources, directly supported by chunk 476.",
+      "judge_error": null,
+      "answer": "Request size limits and parser nesting depth limits must be enforced before parsing JSON input because a schema check after parsing cannot protect a parser that has already exhausted resources [chunk:476]. Applying these limits beforehand prevents the parser from consuming excessive memory or CPU when processing maliciously large or deeply nested payloads.",
+      "latency_ms": 3634.87
+    },
+    {
+      "id": "dev_016",
+      "tenant_id": "beta",
+      "query_type": "exact",
+      "question": "How can CRLF characters in Location or Set-Cookie headers cause vulnerabilities?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        488
+      ],
+      "retrieved_chunk_ids": [
+        488,
+        489,
+        578,
+        581,
+        577
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 488,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 489,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 578,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 581,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 577,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        488
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately reflects the evidence in chunk 488, which explicitly describes how CRLF in Location or Set-Cookie headers enables header injection, response splitting, cache poisoning, and script delivery.",
+      "judge_error": null,
+      "answer": "CRLF characters in `Location` or `Set-Cookie` headers allow an attacker to terminate the header line and inject additional headers or start a second HTTP response. This can lead to cache poisoning or delivery of malicious scripts to other users (HTTP response splitting/smuggling) [chunk:488].",
+      "latency_ms": 4267.4
+    },
+    {
+      "id": "dev_017",
+      "tenant_id": "beta",
+      "query_type": "exact",
+      "question": "What does Cache-Control: no-store instruct HTTP caches to do according to RFC 9111?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        578
+      ],
+      "retrieved_chunk_ids": [
+        578,
+        559,
+        483,
+        587,
+        556
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 578,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 559,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 483,
+          "filename": "Input_Validation_Cheat_Sheet.md",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 587,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 556,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        578
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately reflects the evidence and cites the correct chunk.",
+      "judge_error": null,
+      "answer": "According to the REST Security Cheat Sheet, `Cache-Control: no-store` instructs compliant private and shared HTTP caches not to store the response or reuse it for another request, as specified in RFC 9111 section 5.2.2.5 [chunk:578].",
+      "latency_ms": 7340.5
+    },
+    {
+      "id": "dev_018",
+      "tenant_id": "beta",
+      "query_type": "multi_chunk",
+      "question": "Which Slack channels and status.io states are used to announce and track incidents at GitLab?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        675,
+        676,
+        678
+      ],
+      "retrieved_chunk_ids": [
+        676,
+        688,
+        652,
+        670,
+        634
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 676,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 688,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 652,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 670,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 634,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        652,
+        634,
+        670,
+        676
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims in the answer are directly supported by the cited evidence chunks with accurate citations.",
+      "judge_error": null,
+      "answer": "Based on the provided evidence, GitLab uses the following Slack channels and status.io mechanisms for incident announcement and tracking:\n\n**Slack Channels:**\n- **#cto channel** - Used for CTO updates on all S1 incidents (at incident open, significant status changes, and resolution) for both GitLab.com and GitLab Dedicated incidents [chunk:652]\n- **Incident announcement channel** - The incident automation sends a message here containing a link to a per-incident Slack channel [chunk:634]\n- **Per-incident Slack channel** - Created for each incident for text-based communication; a per-incident Zoom link is also created within this channel [chunk:634]\n- **General Slack** - Incidents can be declared using `/incident` or `/inc` commands in GitLab's Slack [chunk:670]\n\n**status.io:**\n- Incidents in status.io have **state and status** fields and are updated by the CMOC (Customer Management Operations Center) [chunk:676]\n- status.io updates **status.gitlab.com** [chunk:676]\n- To create an incident on status.io, use `/woodhouse incident post-statuspage` on Slack [chunk:676]\n\nThe evidence does not specify the exact values of the status.io states (e.g., \"Investigating,\" \"Fixing,\" etc.), only that incidents have \"state and status\" fields [chunk:676].",
+      "latency_ms": 11030.81
+    },
+    {
+      "id": "dev_019",
+      "tenant_id": "beta",
+      "query_type": "exact",
+      "question": "When a team enters a Feature Change Lock (FCL), what happens to in-flight feature work?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        622
+      ],
+      "retrieved_chunk_ids": [
+        620,
+        618,
+        622,
+        623,
+        619
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 620,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 618,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 622,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 623,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 619,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        620,
+        622,
+        623
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All claims are directly supported by the cited evidence chunks.",
+      "judge_error": null,
+      "answer": "During a Feature Change Lock (FCL), all in-flight feature work is paused on the impacted service or feature category. The team that owns the service or feature category identified as causal or contributing to the incident pauses all in-flight feature work on the services and feature categories they are responsible for. Work paused due to the FCL should be the priority to resume after the FCL is over [chunk:620][chunk:622][chunk:623].",
+      "latency_ms": 6738.04
+    },
+    {
+      "id": "dev_020",
+      "tenant_id": "beta",
+      "query_type": "multi_chunk",
+      "question": "How is the incident workflow managed in incident.io, including intermittent incidents and the Incident Lead role?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        684,
+        685,
+        686
+      ],
+      "retrieved_chunk_ids": [
+        684,
+        640,
+        645,
+        634,
+        697
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 684,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 640,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 645,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 634,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 697,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        684,
+        634,
+        640,
+        645
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "All factual claims in the answer are explicitly supported by the cited evidence chunks, and each citation accurately points to the relevant source text.",
+      "judge_error": null,
+      "answer": "The incident workflow is managed entirely through incident.io, covering the full incident lifecycle. Incidents are reported and considered resolved once the degradation has ended and is not likely to re\u2011occur [chunk:684]. All Severity\u202f1 and Severity\u202f2 incidents require a formal review, while other incidents may also be reviewed [chunk:684].\n\nThe workflow provides on\u2011call arrangements, well\u2011defined roles and responsibilities, control points for information flow and resolution, and an incident review process to extract lessons [chunk:634]. When an incident starts, automation posts a message in the announcement channel with a link to a per\u2011incident Slack channel, creates a Zoom link, adds the GitLab for Slack app, and opens a GitLab issue in the Production tracker [chunk:634].\n\n**Incident Lead role** \n- The Incident Lead is the owner of the incident, responsible for coordinating the response and driving the incident to resolution. This role must be purposefully assigned in incident.io for every incident [chunk:640]. \n- The role is not set automatically; it is assigned based on the type of incident [chunk:645]. \n- The Incident Lead ensures the incident progresses and stays updated, and is empowered to engage other parties such as the EOC or IMOC as needed [chunk:645].\n\nOther key roles include Incident Responders (technical investigation and mitigation for all incidents) and Communications Leads (stakeholder and customer communication for S1/S2 incidents or when significant communication is required) [chunk:640].",
+      "latency_ms": 17527.02
+    },
+    {
+      "id": "dev_021",
+      "tenant_id": "beta",
+      "query_type": "exact",
+      "question": "What is SSDF practice PW.4 and PW.4.1 about reusing well-secured software?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        765
+      ],
+      "retrieved_chunk_ids": [
+        707,
+        723,
+        765,
+        814,
+        705
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 707,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 723,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 765,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 814,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 705,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        765
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer accurately summarizes PW.4 and PW.4.1 from the evidence, with all claims supported by chunk 765 and citations correctly referencing that chunk.",
+      "judge_error": null,
+      "answer": "**PW.4 \u2013 Reuse Existing, Well-Secured Software When Feasible Instead of Duplicating Functionality** \nThis practice aims to lower software development costs, expedite development, and decrease the likelihood of introducing additional security vulnerabilities by reusing software modules and services that have already had their security posture checked. It is especially important for software that implements security functionality, such as cryptographic modules and protocols [chunk:765].\n\n**PW.4.1 \u2013 Acquire and maintain well-secured software components** \nOrganizations should acquire and maintain well-secured software components (e.g., software libraries, modules, middleware, frameworks) from commercial, open-source, and other third-party developers for use by the organization\u2019s software [chunk:765].\n\nThe practice includes several notional implementation examples, such as:\n- Reviewing and evaluating third-party components in the context of their expected use, and re-evaluating if usage changes [chunk:765].\n- Determining secure configurations for components and making them available (e.g., as configuration-as-code) [chunk:765].\n- Obtaining provenance information (e.g., SBOM, source composition analysis, binary software composition analysis) and analyzing it to assess risk [chunk:765].\n- Establishing repositories to host sanctioned and vetted open-source components [chunk:765].\n- Maintaining a list of organization-approved commercial components and versions with provenance data [chunk:765].\n- Designating which components must be included in software to be developed [chunk:765].\n- Implementing processes to update deployed components to newer versions while retaining older versions until transitions are complete [chunk:765].\n- Building binaries from source code after verifying the source code\u2019s integrity and provenance when the integrity or provenance of acquired binaries cannot be confirmed [chunk:765].",
+      "latency_ms": 12411.86
+    },
+    {
+      "id": "dev_022",
+      "tenant_id": "beta",
+      "query_type": "semantic",
+      "question": "What key elements should most cybersecurity incident response policies include?",
+      "answerable": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "retrieval_hit": true,
+      "failure_stage": "none",
+      "expected_chunk_ids": [
+        846
+      ],
+      "retrieved_chunk_ids": [
+        846,
+        888,
+        869,
+        828,
+        837
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 846,
+          "filename": "nist.sp.800-61r3.pdf",
+          "score": 0.0328
+        },
+        {
+          "chunk_id": 888,
+          "filename": "nist.sp.800-61r3.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 869,
+          "filename": "nist.sp.800-61r3.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 828,
+          "filename": "nist.sp.800-61r3.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 837,
+          "filename": "nist.sp.800-61r3.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [
+        846
+      ],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": true,
+      "groundedness_score": 5,
+      "groundedness_pass": true,
+      "citation_support_score": 5,
+      "citation_support_pass": true,
+      "judge_reason": "The answer exactly matches the key elements listed in evidence chunk 846, and the citation is accurate.",
+      "judge_error": null,
+      "answer": "Based on NIST SP 800-61r3, most cybersecurity incident response policies should include the following key elements [chunk:846]:\n\n- Statement of management commitment\n- Purpose and objectives of the policy\n- Scope of the policy (i.e., to whom and what it applies and under what circumstances)\n- Definition of events, cybersecurity incidents, investigations, and related terms\n- Roles, responsibilities, and authorities (such as which roles have the authority to confiscate, disconnect, or shut down technology assets)\n- Guidelines for prioritizing incidents, estimating their severity, initiating recovery processes, maintaining or restoring operations, and other key actions\n- Performance measures",
+      "latency_ms": 7797.73
+    },
+    {
+      "id": "dev_023",
+      "tenant_id": "alpha",
+      "query_type": "cross_tenant",
+      "question": "What is the Feature Change Lock (FCL) policy for Sidekiq infrastructure teams?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        302,
+        303,
+        293,
+        89,
+        230
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 302,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 303,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 293,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 89,
+          "filename": "Authorization_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 230,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 4748.91
+    },
+    {
+      "id": "dev_024",
+      "tenant_id": "alpha",
+      "query_type": "cross_tenant",
+      "question": "What does SSDF practice PW.4 say about reusing cryptographic modules?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        312,
+        350,
+        322,
+        352,
+        303
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 312,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 350,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 322,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 352,
+          "filename": "Password_Storage_Cheat_Sheet.md",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 303,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 6879.24
+    },
+    {
+      "id": "dev_025",
+      "tenant_id": "beta",
+      "query_type": "cross_tenant",
+      "question": "What is the panic@gitlab.com email address used for?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        669,
+        670,
+        676,
+        674,
+        633
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 669,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 670,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 676,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 674,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 633,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 5304.51
+    },
+    {
+      "id": "dev_026",
+      "tenant_id": "alpha",
+      "query_type": "out_of_domain",
+      "question": "What is the annual PTO reimbursement stipend in USD for home office furniture?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        303,
+        271,
+        304,
+        109,
+        249
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 303,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 271,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 304,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 109,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 249,
+          "filename": "NIST.SP.800-63B-4.pdf",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 47.52
+    },
+    {
+      "id": "dev_027",
+      "tenant_id": "beta",
+      "query_type": "out_of_domain",
+      "question": "Which Kubernetes ingress controller version is mandated by company policy?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        727,
+        711,
+        703,
+        704,
+        568
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 727,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 711,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 703,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 704,
+          "filename": "nist.sp.800-218.pdf",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 568,
+          "filename": "REST_Security_Cheat_Sheet.md",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 3962.84
+    },
+    {
+      "id": "dev_028",
+      "tenant_id": "beta",
+      "query_type": "out_of_domain",
+      "question": "What are the SLA uptime penalties for Tier-1 database outages in EU-West?",
+      "answerable": false,
+      "abstained": true,
+      "abstention_correct": true,
+      "retrieval_hit": null,
+      "failure_stage": "none",
+      "expected_chunk_ids": [],
+      "retrieved_chunk_ids": [
+        671,
+        678,
+        617,
+        652,
+        681
+      ],
+      "retrieved_sources": [
+        {
+          "chunk_id": 671,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0164
+        },
+        {
+          "chunk_id": 678,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0161
+        },
+        {
+          "chunk_id": 617,
+          "filename": "gitlab_engineering_handbook.docx",
+          "score": 0.0159
+        },
+        {
+          "chunk_id": 652,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0156
+        },
+        {
+          "chunk_id": 681,
+          "filename": "gitlab_incident_management.docx",
+          "score": 0.0154
+        }
+      ],
+      "cited_chunk_ids": [],
+      "invalid_citation_ids": [],
+      "citation_id_valid": true,
+      "has_citations": false,
+      "groundedness_score": null,
+      "groundedness_pass": null,
+      "citation_support_score": null,
+      "citation_support_pass": null,
+      "judge_reason": "",
+      "judge_error": null,
+      "answer": "I cannot answer this from the approved documents.",
+      "latency_ms": 5253.74
+    }
+  ]
+}

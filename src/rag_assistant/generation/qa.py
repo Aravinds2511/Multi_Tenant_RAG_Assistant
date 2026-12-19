@@ -240,7 +240,7 @@ def generate_grounded_answer(
 def answer_question(
     question: str,
     tenant_id: str,
-    top_k: int = 5,
+    top_k: int = 8,
     candidate_k: int | None = None,
     mode: str = "hybrid",
     user_roles: list[str] | None = None,
@@ -260,7 +260,7 @@ def answer_question(
     use_rewrite = settings.use_query_rewriter if rewrite is None else rewrite
     use_rerank = settings.use_reranker if rerank is None else rerank
     effective_candidate_k = (
-        (settings.rerank_candidate_k if use_rerank else 20)
+        (settings.rerank_candidate_k if use_rerank else 30)
         if candidate_k is None
         else candidate_k
     )

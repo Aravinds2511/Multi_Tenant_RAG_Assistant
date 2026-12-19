@@ -17,7 +17,7 @@ from rag_assistant.evaluation.answer_metrics import (
     summarize_answer_eval,
 )
 from rag_assistant.evaluation.runner import EvalCase, evaluate_answers
-from rag_assistant.generation.llm_client import LLMError
+from rag_assistant.generation.llm_client import LLMError, OpenAIClient, get_llm_client
 from rag_assistant.generation.prompts import ABSTENTION_ANSWER
 from rag_assistant.generation.qa import Citation, QAResponse
 from rag_assistant.ingestion.pipeline import ingest_directory
@@ -263,3 +263,18 @@ def test_evaluate_answers_and_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM documents WHERE tenant_id = %s", (tenant,))
             conn.commit()
+
+
+def test_openrouter_provider_and_no_circular_import() -> None:
+    import rag_assistant.retrieval.embeddings  # noqa: F401
+    from rag_assistant.config import Settings
+
+    client = get_llm_client(
+        Settings(
+            llm_provider="openrouter",
+            llm_model="nvidia/nemotron-3-ultra-550b-a55b:free",
+            llm_api_key="test-key",
+        )
+    )
+    assert isinstance(client, OpenAIClient)
+    assert client.base_url == "https://openrouter.ai/api/v1"
