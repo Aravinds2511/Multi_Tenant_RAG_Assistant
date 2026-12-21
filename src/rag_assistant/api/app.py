@@ -9,13 +9,20 @@ import time
 from typing import Any, Literal
 import uuid
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 import psycopg
 from psycopg_pool import PoolTimeout
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 import redis
 
+from rag_assistant.api.auth import (
+    Principal,
+    get_current_user,
+    require_admin,
+    validate_jwt_config,
+)
+from rag_assistant.api.routes_auth import router as auth_router
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations, close_pool, get_connection, get_pool, init_pool
 from rag_assistant.generation.llm_client import LLMClient, LLMError
@@ -52,9 +59,10 @@ class ReadinessResponse(BaseModel):
 
 
 class IngestRequest(BaseModel):
-    """Request payload for POST /ingest."""
+    """Request payload for POST /api/v1/ingest (tenant derived strictly from JWT)."""
 
-    tenant_id: str = Field(..., min_length=1)
+    model_config = ConfigDict(extra="forbid")
+
     path: str = Field(..., min_length=1)
     classification: str = "internal"
     allowed_roles: list[str] | None = None
@@ -83,15 +91,14 @@ class IngestResponse(BaseModel):
 
 
 class AskRequest(BaseModel):
-    """Request payload for POST /ask."""
+    """Request payload for POST /api/v1/ask (tenant/roles/classifications derived from JWT)."""
+
+    model_config = ConfigDict(extra="forbid")
 
     question: str = Field(..., min_length=1)
-    tenant_id: str = Field(..., min_length=1)
     top_k: int = Field(default=8, ge=1, le=50)
     candidate_k: int | None = Field(default=None, ge=1, le=200)
     mode: Literal["vector", "keyword", "hybrid"] = "hybrid"
-    user_roles: list[str] | None = None
-    allowed_classifications: list[str] | None = None
     abstention_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     rewrite: bool | None = None
     rerank: bool | None = None
@@ -173,6 +180,7 @@ def _check_redis(client: Any | None) -> Literal["ok", "error"]:
 async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(level=settings.log_level, json_logs=settings.log_json)
+    validate_jwt_config()
     apply_migrations()
 
     owns_redis = False
@@ -293,8 +301,15 @@ def create_app(
             raise HTTPException(status_code=503, detail="Database unavailable")
         return HealthResponse(status="ok", database="ok")
 
-    @application.post("/ingest", response_model=IngestResponse)
-    def ingest(request: IngestRequest) -> IngestResponse:
+    application.include_router(auth_router)
+
+    # Interim local-path ingest endpoint; replaced by S3/MinIO presigned uploads in Step 1.3.
+    @application.post("/api/v1/ingest", response_model=IngestResponse)
+    @application.post("/ingest", response_model=IngestResponse, deprecated=True)
+    def ingest(
+        request: IngestRequest,
+        current_admin: Principal = Depends(require_admin),
+    ) -> IngestResponse:
         target = Path(request.path)
         if not target.exists() or not target.is_dir():
             raise HTTPException(
@@ -303,7 +318,7 @@ def create_app(
             )
         try:
             summary = ingest_directory(
-                tenant_id=request.tenant_id,
+                tenant_id=current_admin.tenant_id,
                 path=target,
                 force=request.force,
                 classification=request.classification,
@@ -330,17 +345,21 @@ def create_app(
             ],
         )
 
-    @application.post("/ask", response_model=AskResponse)
-    def ask(request: AskRequest) -> AskResponse:
+    @application.post("/api/v1/ask", response_model=AskResponse)
+    @application.post("/ask", response_model=AskResponse, deprecated=True)
+    def ask(
+        request: AskRequest,
+        current_user: Principal = Depends(get_current_user),
+    ) -> AskResponse:
         try:
             response = answer_question(
                 question=request.question,
-                tenant_id=request.tenant_id,
+                tenant_id=current_user.tenant_id,
                 top_k=request.top_k,
                 candidate_k=request.candidate_k,
                 mode=request.mode,
-                user_roles=request.user_roles,
-                allowed_classifications=request.allowed_classifications,
+                user_roles=list(current_user.roles),
+                allowed_classifications=list(current_user.allowed_classifications),
                 abstention_threshold=request.abstention_threshold,
                 rewrite=request.rewrite,
                 rerank=request.rerank,

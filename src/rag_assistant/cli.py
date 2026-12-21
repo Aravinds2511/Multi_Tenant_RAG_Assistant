@@ -1,10 +1,14 @@
 """CLI entry point for rag-assistant."""
 
 import argparse
+import getpass
 import logging
 from pathlib import Path
 import sys
 
+import psycopg
+
+from rag_assistant.api.auth import DEFAULT_USER_CLASSIFICATIONS, create_user
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations
 from rag_assistant.evaluation.runner import run_ablation, run_answer_evaluation, run_evaluation
@@ -356,6 +360,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Apply cross-encoder reranking over candidate_k results.",
     )
 
+    seed_parser = subparsers.add_parser(
+        "seed-user",
+        help="Create a user account for JWT authentication (prompts securely for password).",
+    )
+    seed_parser.add_argument("--email", required=True, help="User email address.")
+    seed_parser.add_argument("--tenant", required=True, help="Tenant identifier.")
+    seed_parser.add_argument(
+        "--role",
+        action="append",
+        dest="roles",
+        default=None,
+        help="User role (repeatable, default: employee).",
+    )
+    seed_parser.add_argument(
+        "--classification",
+        action="append",
+        dest="classifications",
+        choices=["public", "internal", "confidential", "restricted"],
+        default=None,
+        help="Allowed document classification (repeatable, default: public internal).",
+    )
+    seed_parser.add_argument(
+        "--admin",
+        action="store_true",
+        help="Grant tenant admin privileges.",
+    )
+    seed_parser.add_argument(
+        "--password-stdin",
+        action="store_true",
+        help="Read password from stdin instead of prompting interactively.",
+    )
+
     return parser
 
 
@@ -620,6 +656,39 @@ def main(argv: list[str] | None = None) -> int:
                     f"  [chunk:{cit.chunk_id}] {cit.filename} ({pages}, score={cit.score:.4f}): "
                     f"{cit.snippet}"
                 )
+        return 0
+
+    if args.command == "seed-user":
+        apply_migrations()
+        if args.password_stdin:
+            password = sys.stdin.readline().rstrip("\r\n")
+        else:
+            password = getpass.getpass("Password: ")
+            confirm = getpass.getpass("Confirm password: ")
+            if password != confirm:
+                print("Error: Passwords do not match.", file=sys.stderr)
+                return 1
+        classifications = args.classifications or list(DEFAULT_USER_CLASSIFICATIONS)
+        try:
+            user = create_user(
+                email=args.email,
+                password=password,
+                tenant_id=args.tenant,
+                roles=args.roles,
+                allowed_classifications=classifications,
+                is_admin=args.admin,
+            )
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        except psycopg.errors.UniqueViolation:
+            print(f"Error: User already exists for email {args.email!r}.", file=sys.stderr)
+            return 1
+        print(
+            f"Created user id={user.user_id} email={user.email} "
+            f"tenant={user.tenant_id} roles={list(user.roles)} "
+            f"classifications={list(user.allowed_classifications)} admin={user.is_admin}"
+        )
         return 0
 
     return 1

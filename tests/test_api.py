@@ -14,8 +14,9 @@ import pytest
 import redis
 
 from rag_assistant.api.app import create_app
+from rag_assistant.api.auth import create_user
 from rag_assistant.config import Settings, get_settings
-from rag_assistant.db import get_connection, get_pool
+from rag_assistant.db import apply_migrations, get_connection, get_pool
 from rag_assistant.generation.llm_client import LLMError
 from rag_assistant.generation.prompts import ABSTENTION_ANSWER
 from rag_assistant.observability.logging import JsonFormatter, request_id_var
@@ -217,8 +218,13 @@ def test_connection_pool_is_active_and_bounded() -> None:
         assert cur.fetchone() == (1,)
 
 
-def test_ingest_and_ask_endpoints(tmp_path: Path) -> None:
+def test_ingest_and_ask_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    apply_migrations()
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-api-secret-key-at-least-32-bytes-long!!")
+    get_settings.cache_clear()
     tenant = f"test_api_{uuid.uuid4().hex[:8]}"
+    email = f"admin_{uuid.uuid4().hex[:8]}@example.com"
+    password = "strong-test-password-123"
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
     (corpus_dir / "policy.txt").write_text(
@@ -227,16 +233,34 @@ def test_ingest_and_ask_endpoints(tmp_path: Path) -> None:
     )
 
     try:
+        create_user(
+            email=email,
+            password=password,
+            tenant_id=tenant,
+            roles=["employee"],
+            allowed_classifications=["public", "internal"],
+            is_admin=True,
+        )
+
         with TestClient(create_app()) as client:
+            login_resp = client.post(
+                "/api/v1/auth/login",
+                json={"email": email, "password": password},
+            )
+            assert login_resp.status_code == 200
+            headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+
             bad_ingest = client.post(
-                "/ingest",
-                json={"tenant_id": tenant, "path": str(tmp_path / "missing")},
+                "/api/v1/ingest",
+                json={"path": str(tmp_path / "missing")},
+                headers=headers,
             )
             assert bad_ingest.status_code == 400
 
             ingest_resp = client.post(
-                "/ingest",
-                json={"tenant_id": tenant, "path": str(corpus_dir)},
+                "/api/v1/ingest",
+                json={"path": str(corpus_dir)},
+                headers=headers,
             )
             assert ingest_resp.status_code == 200
             ingest_data = ingest_resp.json()
@@ -253,12 +277,12 @@ def test_ingest_and_ask_endpoints(tmp_path: Path) -> None:
         )
         with TestClient(create_app(llm_client=fake_llm)) as client:
             ask_resp = client.post(
-                "/ask",
+                "/api/v1/ask",
                 json={
                     "question": "What do administrative SSH sessions require?",
-                    "tenant_id": tenant,
                     "abstention_threshold": 0.4,
                 },
+                headers=headers,
             )
             assert ask_resp.status_code == 200
             data = ask_resp.json()
@@ -270,12 +294,12 @@ def test_ingest_and_ask_endpoints(tmp_path: Path) -> None:
             assert "snippet" in data["citations"][0]
 
             abstain_resp = client.post(
-                "/ask",
+                "/api/v1/ask",
                 json={
                     "question": "What is the cafeteria pizza schedule?",
-                    "tenant_id": tenant,
                     "abstention_threshold": 0.55,
                 },
+                headers=headers,
             )
             assert abstain_resp.status_code == 200
             abstain_data = abstain_resp.json()
@@ -286,16 +310,18 @@ def test_ingest_and_ask_endpoints(tmp_path: Path) -> None:
         failing_llm = _FakeLLM(LLMError("upstream unavailable"))
         with TestClient(create_app(llm_client=failing_llm)) as client:
             err_resp = client.post(
-                "/ask",
+                "/api/v1/ask",
                 json={
                     "question": "What do administrative SSH sessions require?",
-                    "tenant_id": tenant,
                     "abstention_threshold": 0.4,
                 },
+                headers=headers,
             )
             assert err_resp.status_code == 502
     finally:
+        get_settings.cache_clear()
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM documents WHERE tenant_id = %s", (tenant,))
+                cur.execute("DELETE FROM users WHERE tenant_id = %s", (tenant,))
             conn.commit()
