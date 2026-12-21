@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables and .env."""
 
 from functools import lru_cache
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,14 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql://rag:rag_password@localhost:5432/rag_assistant"
+    db_pool_min_size: int = Field(default=1, ge=1)
+    db_pool_max_size: int = Field(default=10, ge=1)
+    db_pool_timeout_seconds: float = Field(default=10.0, gt=0)
+    db_connect_timeout_seconds: int = Field(default=5, ge=2)
+    redis_url: str = "redis://localhost:6379/0"
+    redis_health_timeout_seconds: float = Field(default=2.0, gt=0)
+    log_level: str = "INFO"
+    log_json: bool = True
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
     ollama_base_url: str = "http://localhost:11434"
@@ -34,6 +43,12 @@ class Settings(BaseSettings):
     chunk_size: int = 400
     chunk_overlap: int = 60
     chunking_version: str = "1.0"
+
+    @model_validator(mode="after")
+    def _validate_pool_sizes(self) -> "Settings":
+        if self.db_pool_max_size < self.db_pool_min_size:
+            raise ValueError("db_pool_max_size must be >= db_pool_min_size")
+        return self
 
 
 @lru_cache(maxsize=1)

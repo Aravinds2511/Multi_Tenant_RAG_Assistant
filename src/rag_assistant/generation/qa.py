@@ -275,8 +275,8 @@ def answer_question(
     search_query = rewrite_query(question, active_llm) if use_rewrite else question
     retrieval_top_k = max(effective_candidate_k, top_k) if use_rerank else top_k
 
-    def _run(active_conn: psycopg.Connection) -> QAResponse:
-        results, gate_score = _retrieve_with_gate(
+    def _retrieve(active_conn: psycopg.Connection) -> tuple[list[SearchResult], float]:
+        return _retrieve_with_gate(
             question=search_query,
             tenant_id=tenant_id,
             mode=mode,
@@ -287,30 +287,32 @@ def answer_question(
             embedder=active_embedder,
             conn=active_conn,
         )
-        effective_threshold = threshold
-        effective_gate = gate_score
-        if use_rerank and active_reranker is not None and results:
-            results = active_reranker.rerank(question, results, top_k=top_k)
-            if (
-                abstention_threshold is None
-                and settings.reranker_abstention_threshold is not None
-            ):
-                effective_threshold = settings.reranker_abstention_threshold
-                effective_gate = results[0].score if results else 0.0
-
-        return generate_grounded_answer(
-            question=question,
-            results=results,
-            tenant_id=tenant_id,
-            llm_client=active_llm,
-            retrieval_mode=mode,
-            gate_score=effective_gate,
-            abstention_threshold=effective_threshold,
-            require_citations=require_citations,
-        )
 
     if conn is not None:
-        return _run(conn)
+        results, gate_score = _retrieve(conn)
+    else:
+        # Release the DB connection before slow reranking/LLM calls to avoid starving the pool.
+        with get_connection(database_url) as managed_conn:
+            results, gate_score = _retrieve(managed_conn)
 
-    with get_connection(database_url) as managed_conn:
-        return _run(managed_conn)
+    effective_threshold = threshold
+    effective_gate = gate_score
+    if use_rerank and active_reranker is not None and results:
+        results = active_reranker.rerank(question, results, top_k=top_k)
+        if (
+            abstention_threshold is None
+            and settings.reranker_abstention_threshold is not None
+        ):
+            effective_threshold = settings.reranker_abstention_threshold
+            effective_gate = results[0].score if results else 0.0
+
+    return generate_grounded_answer(
+        question=question,
+        results=results,
+        tenant_id=tenant_id,
+        llm_client=active_llm,
+        retrieval_mode=mode,
+        gate_score=effective_gate,
+        abstention_threshold=effective_threshold,
+        require_citations=require_citations,
+    )

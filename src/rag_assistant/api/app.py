@@ -1,25 +1,54 @@
-"""FastAPI application exposing /health, /ingest, and /ask endpoints."""
+"""FastAPI application exposing health probes, /ingest, and /ask endpoints."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
-from typing import Literal
+import re
+import time
+from typing import Any, Literal
+import uuid
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 import psycopg
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, Field
+import redis
 
-from rag_assistant.db import apply_migrations, get_connection
+from rag_assistant.config import get_settings
+from rag_assistant.db import apply_migrations, close_pool, get_connection, get_pool, init_pool
 from rag_assistant.generation.llm_client import LLMClient, LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.pipeline import ingest_directory
+from rag_assistant.observability.logging import configure_logging, request_id_var
+
+logger = logging.getLogger("rag_assistant.api")
+
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_READINESS_DB_TIMEOUT_SECONDS = 2.0
 
 
 class HealthResponse(BaseModel):
-    """Health check response."""
+    """Backwards-compatible health check response."""
 
     status: str
     database: str
+
+
+class LiveResponse(BaseModel):
+    """Liveness probe response."""
+
+    status: Literal["ok"] = "ok"
+
+
+class ReadinessResponse(BaseModel):
+    """Readiness probe response with per-dependency status."""
+
+    status: Literal["ok", "degraded"]
+    db: Literal["ok", "error"]
+    pgvector: Literal["ok", "error"]
+    redis: Literal["ok", "error"]
 
 
 class IngestRequest(BaseModel):
@@ -98,13 +127,93 @@ def _format_page(page_start: int | None, page_end: int | None) -> str:
     return f"{page_start}-{page_end}"
 
 
+def _resolve_request_id(header_value: str | None) -> str:
+    if header_value and _REQUEST_ID_PATTERN.match(header_value):
+        return header_value
+    return uuid.uuid4().hex
+
+
+def _check_database() -> tuple[Literal["ok", "error"], Literal["ok", "error"]]:
+    """Verify Postgres connectivity and pgvector extension presence."""
+    timeout = min(get_settings().db_pool_timeout_seconds, _READINESS_DB_TIMEOUT_SECONDS)
+    active_pool = get_pool()
+    try:
+        conn_ctx = (
+            active_pool.connection(timeout=timeout)
+            if active_pool is not None
+            else get_connection()
+        )
+        with conn_ctx as conn, conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = 2000")
+            cur.execute("SELECT 1")
+            cur.fetchone()
+            cur.execute("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+            has_vector = cur.fetchone() is not None
+        return ("ok", "ok" if has_vector else "error")
+    except PoolTimeout as exc:
+        logger.warning("Readiness DB pool exhausted", extra={"error": str(exc)})
+        return ("error", "error")
+    except psycopg.Error as exc:
+        logger.warning("Readiness DB check failed", extra={"error": str(exc)})
+        return ("error", "error")
+
+
+def _check_redis(client: Any | None) -> Literal["ok", "error"]:
+    """Verify Redis connectivity with PING."""
+    if client is None:
+        return "error"
+    try:
+        return "ok" if client.ping() else "error"
+    except (redis.RedisError, OSError) as exc:
+        logger.warning("Readiness Redis check failed", extra={"error": str(exc)})
+        return "error"
+
+
 @asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    configure_logging(level=settings.log_level, json_logs=settings.log_json)
     apply_migrations()
-    yield
+
+    owns_redis = False
+    try:
+        pool = init_pool(
+            database_url=settings.database_url,
+            min_size=settings.db_pool_min_size,
+            max_size=settings.db_pool_max_size,
+            timeout=settings.db_pool_timeout_seconds,
+        )
+        application.state.db_pool = pool
+
+        if application.state.redis_client is None:
+            application.state.redis_client = redis.Redis.from_url(
+                settings.redis_url,
+                socket_connect_timeout=settings.redis_health_timeout_seconds,
+                socket_timeout=settings.redis_health_timeout_seconds,
+            )
+            owns_redis = True
+
+        logger.info(
+            "application_started",
+            extra={
+                "db_pool_min_size": settings.db_pool_min_size,
+                "db_pool_max_size": settings.db_pool_max_size,
+            },
+        )
+        yield
+    finally:
+        close_pool()
+        application.state.db_pool = None
+        if owns_redis and application.state.redis_client is not None:
+            application.state.redis_client.close()
+            application.state.redis_client = None
+        logger.info("application_stopped")
 
 
-def create_app(llm_client: LLMClient | None = None) -> FastAPI:
+def create_app(
+    llm_client: LLMClient | None = None,
+    redis_client: Any | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application."""
     application = FastAPI(
         title="RAG Assistant API",
@@ -113,15 +222,75 @@ def create_app(llm_client: LLMClient | None = None) -> FastAPI:
         lifespan=_lifespan,
     )
     application.state.llm_client = llm_client
+    application.state.redis_client = redis_client
+    application.state.db_pool = None
+
+    @application.middleware("http")
+    async def request_context_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        request_id = _resolve_request_id(request.headers.get("X-Request-ID"))
+        token = request_id_var.set(request_id)
+        start = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
+        except Exception:
+            logger.exception(
+                "unhandled_request_error",
+                extra={"method": request.method, "path": request.url.path},
+            )
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error", "request_id": request_id},
+                headers={"X-Request-ID": request_id},
+            )
+        finally:
+            duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            logger.info(
+                "http_request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": status_code,
+                    "duration_ms": duration_ms,
+                },
+            )
+            request_id_var.reset(token)
+
+    @application.get("/health/live", response_model=LiveResponse)
+    def health_live() -> LiveResponse:
+        return LiveResponse(status="ok")
+
+    @application.get(
+        "/health/ready",
+        response_model=ReadinessResponse,
+        responses={503: {"model": ReadinessResponse}},
+    )
+    def health_ready() -> Response:
+        db_status, pgvector_status = _check_database()
+        redis_status = _check_redis(application.state.redis_client)
+        is_ready = db_status == "ok" and pgvector_status == "ok" and redis_status == "ok"
+        payload = ReadinessResponse(
+            status="ok" if is_ready else "degraded",
+            db=db_status,
+            pgvector=pgvector_status,
+            redis=redis_status,
+        )
+        return JSONResponse(
+            status_code=200 if is_ready else 503,
+            content=payload.model_dump(),
+        )
 
     @application.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
-        try:
-            with get_connection() as conn, conn.cursor() as cur:
-                cur.execute("SELECT 1")
-                cur.fetchone()
-        except psycopg.Error as exc:
-            raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
+        db_status, _ = _check_database()
+        if db_status != "ok":
+            raise HTTPException(status_code=503, detail="Database unavailable")
         return HealthResponse(status="ok", database="ok")
 
     @application.post("/ingest", response_model=IngestResponse)
