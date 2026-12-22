@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     jwt_secret_key: str | None = None
     jwt_algorithm: Literal["HS256"] = "HS256"
     jwt_expire_minutes: int = Field(default=60, ge=1, le=1440)
+    storage_backend: Literal["local", "s3"] = "s3"
+    s3_bucket: str = "rag-assistant-documents"
+    s3_region: str = "us-east-1"
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    s3_addressing_style: Literal["auto", "path", "virtual"] = "auto"
+    s3_presign_expires_seconds: int = Field(default=300, ge=60, le=3600)
+    max_upload_mb: int = Field(default=25, ge=1, le=200)
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
     ollama_base_url: str = "http://localhost:11434"

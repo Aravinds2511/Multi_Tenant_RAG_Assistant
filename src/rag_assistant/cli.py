@@ -66,6 +66,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Allowed role for ingested documents (repeatable, default: employee).",
     )
+    ingest_parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="Delete local DB documents under --path whose source files were removed from disk.",
+    )
 
     inspect_parser = subparsers.add_parser(
         "inspect-chunks", help="Extract and inspect chunks for a document."
@@ -420,10 +425,12 @@ def main(argv: list[str] | None = None) -> int:
             force=args.force,
             classification=args.classification,
             allowed_roles=args.roles,
+            prune=args.prune,
         )
+        prune_suffix = f", pruned={summary.pruned}" if args.prune else ""
         print(
             f"Tenant '{summary.tenant_id}': total={summary.total}, "
-            f"done={summary.done}, skipped={summary.skipped}, failed={summary.failed}"
+            f"done={summary.done}, skipped={summary.skipped}, failed={summary.failed}{prune_suffix}"
         )
         for res in summary.results:
             if res.status == "failed":

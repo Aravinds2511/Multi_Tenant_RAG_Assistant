@@ -23,12 +23,14 @@ from rag_assistant.api.auth import (
     validate_jwt_config,
 )
 from rag_assistant.api.routes_auth import router as auth_router
+from rag_assistant.api.routes_documents import router as documents_router
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations, close_pool, get_connection, get_pool, init_pool
 from rag_assistant.generation.llm_client import LLMClient, LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.pipeline import ingest_directory
 from rag_assistant.observability.logging import configure_logging, request_id_var
+from rag_assistant.storage.object_store import ObjectStore, S3ObjectStore
 
 logger = logging.getLogger("rag_assistant.api")
 
@@ -201,6 +203,9 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
             )
             owns_redis = True
 
+        if application.state.object_store is None and settings.storage_backend == "s3":
+            application.state.object_store = S3ObjectStore.from_settings(settings)
+
         logger.info(
             "application_started",
             extra={
@@ -221,6 +226,8 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
 def create_app(
     llm_client: LLMClient | None = None,
     redis_client: Any | None = None,
+    object_store: ObjectStore | None = None,
+    job_enqueuer: Callable[[str, bool], None] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     application = FastAPI(
@@ -231,6 +238,8 @@ def create_app(
     )
     application.state.llm_client = llm_client
     application.state.redis_client = redis_client
+    application.state.object_store = object_store
+    application.state.job_enqueuer = job_enqueuer
     application.state.db_pool = None
 
     @application.middleware("http")
@@ -302,6 +311,7 @@ def create_app(
         return HealthResponse(status="ok", database="ok")
 
     application.include_router(auth_router)
+    application.include_router(documents_router)
 
     # Interim local-path ingest endpoint; replaced by S3/MinIO presigned uploads in Step 1.3.
     @application.post("/api/v1/ingest", response_model=IngestResponse)

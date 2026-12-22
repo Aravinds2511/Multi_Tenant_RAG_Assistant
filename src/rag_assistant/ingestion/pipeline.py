@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 
 from pgvector import Vector
@@ -62,7 +63,63 @@ class IngestSummary:
     done: int = 0
     skipped: int = 0
     failed: int = 0
+    pruned: int = 0
     results: list[IngestFileResult] = field(default_factory=list)
+
+
+def bump_corpus_version(cur: psycopg.Cursor, tenant_id: str) -> int:
+    """Increment a tenant's corpus_version (creating the row if absent)."""
+    cur.execute(
+        """
+        INSERT INTO tenant_state (tenant_id, corpus_version, updated_at)
+        VALUES (%s, 1, now())
+        ON CONFLICT (tenant_id) DO UPDATE
+        SET corpus_version = tenant_state.corpus_version + 1,
+            updated_at = now()
+        RETURNING corpus_version
+        """,
+        (tenant_id,),
+    )
+    return int(cur.fetchone()[0])
+
+
+def prune_missing_local_documents(
+    conn: psycopg.Connection,
+    tenant_id: str,
+    root_path: Path,
+    active_source_uris: set[str],
+) -> int:
+    """Delete local-storage documents under root_path that no longer exist on disk."""
+    if not root_path.is_dir():
+        return 0
+    prefix = f"{root_path.resolve()}{os.sep}"
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, source_uri
+            FROM documents
+            WHERE tenant_id = %s
+              AND storage_backend = 'local'
+            """,
+            (tenant_id,),
+        )
+        stale_ids = [
+            int(doc_id)
+            for doc_id, source_uri in cur.fetchall()
+            if str(source_uri).startswith(prefix) and str(source_uri) not in active_source_uris
+        ]
+        if not stale_ids:
+            return 0
+        cur.execute(
+            "DELETE FROM documents WHERE tenant_id = %s AND id = ANY(%s)",
+            (tenant_id, stale_ids),
+        )
+        deleted = cur.rowcount or 0
+        if deleted > 0:
+            bump_corpus_version(cur, tenant_id)
+    conn.commit()
+    logger.info("Pruned %d missing local document(s) for tenant '%s'", deleted, tenant_id)
+    return deleted
 
 
 def compute_sha256(path: Path, chunk_size: int = 65536) -> str:
@@ -288,6 +345,7 @@ def ingest_file(
                 """,
                 (json.dumps(doc_metadata), doc_id),
             )
+            bump_corpus_version(cur, tenant_id)
         conn.commit()
     except Exception as exc:
         conn.rollback()
@@ -341,6 +399,7 @@ def ingest_directory(
     force: bool = False,
     classification: str = "internal",
     allowed_roles: list[str] | None = None,
+    prune: bool = False,
 ) -> IngestSummary:
     """Ingest all files in a directory (or a single file) for a tenant."""
     if not tenant_id or not tenant_id.strip():
@@ -357,6 +416,7 @@ def ingest_directory(
         )
 
     summary = IngestSummary(tenant_id=tenant_id)
+    active_source_uris = {str(p.resolve()) for p in files}
     with get_connection(database_url) as conn:
         for file_path in files:
             result = ingest_file(
@@ -378,5 +438,13 @@ def ingest_directory(
                 summary.skipped += 1
             else:
                 summary.failed += 1
+
+        if prune and path.is_dir():
+            summary.pruned = prune_missing_local_documents(
+                conn,
+                tenant_id,
+                path,
+                active_source_uris,
+            )
 
     return summary
