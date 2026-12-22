@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     arq_job_timeout_seconds: int = Field(default=300, ge=30)
     arq_retry_base_seconds: int = Field(default=5, ge=1)
     arq_max_attempts: int = Field(default=3, ge=1, le=10)
+    langfuse_enabled: bool = False
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+    observability_capture_content: bool = False
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
     ollama_base_url: str = "http://localhost:11434"

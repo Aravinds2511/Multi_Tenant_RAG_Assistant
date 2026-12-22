@@ -24,6 +24,7 @@ from rag_assistant.api.auth import (
     require_admin,
     validate_jwt_config,
 )
+from rag_assistant.api.routes_admin import router as admin_router
 from rag_assistant.api.routes_auth import router as auth_router
 from rag_assistant.api.routes_documents import router as documents_router
 from rag_assistant.api.routes_jobs import router as jobs_router
@@ -33,6 +34,13 @@ from rag_assistant.generation.llm_client import LLMClient, LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.pipeline import ingest_directory
 from rag_assistant.observability.logging import configure_logging, request_id_var
+from rag_assistant.observability.traces_repo import QueryTraceRecord, insert_query_trace
+from rag_assistant.observability.tracing import (
+    flush_tracing,
+    rag_trace,
+    sanitize_trace_payload,
+    update_observation,
+)
 from rag_assistant.storage.object_store import ObjectStore, S3ObjectStore
 
 logger = logging.getLogger("rag_assistant.api")
@@ -241,6 +249,7 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        flush_tracing()
         if owns_arq and application.state.arq_pool is not None:
             await application.state.arq_pool.aclose()
             application.state.arq_pool = None
@@ -345,6 +354,7 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(documents_router)
     application.include_router(jobs_router)
+    application.include_router(admin_router)
 
     # Interim local-path ingest endpoint; replaced by S3/MinIO presigned uploads in Step 1.3.
     @application.post("/api/v1/ingest", response_model=IngestResponse)
@@ -394,24 +404,97 @@ def create_app(
         request: AskRequest,
         current_user: Principal = Depends(get_current_user),
     ) -> AskResponse:
-        try:
-            response = answer_question(
-                question=request.question,
-                tenant_id=current_user.tenant_id,
-                top_k=request.top_k,
-                candidate_k=request.candidate_k,
-                mode=request.mode,
-                user_roles=list(current_user.roles),
-                allowed_classifications=list(current_user.allowed_classifications),
-                abstention_threshold=request.abstention_threshold,
-                rewrite=request.rewrite,
-                rerank=request.rerank,
-                llm_client=application.state.llm_client,
+        trace_id = str(uuid.uuid4())
+        req_id = request_id_var.get()
+        start = time.perf_counter()
+        with rag_trace(
+            trace_id=trace_id,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.user_id,
+            retrieval_mode=request.mode,
+            question=request.question,
+        ) as root_obs:
+            try:
+                response = answer_question(
+                    question=request.question,
+                    tenant_id=current_user.tenant_id,
+                    top_k=request.top_k,
+                    candidate_k=request.candidate_k,
+                    mode=request.mode,
+                    user_roles=list(current_user.roles),
+                    allowed_classifications=list(current_user.allowed_classifications),
+                    abstention_threshold=request.abstention_threshold,
+                    rewrite=request.rewrite,
+                    rerank=request.rerank,
+                    llm_client=application.state.llm_client,
+                )
+            except ValueError as exc:
+                update_observation(root_obs, metadata={"error_message": str(exc)})
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except LLMError as exc:
+                total_ms = round((time.perf_counter() - start) * 1000, 2)
+                insert_query_trace(
+                    QueryTraceRecord(
+                        trace_id=trace_id,
+                        request_id=req_id,
+                        tenant_id=current_user.tenant_id,
+                        user_id=current_user.user_id,
+                        retrieval_mode=request.mode,
+                        question_text=request.question,
+                        abstained=False,
+                        latencies_ms={"total_ms": total_ms},
+                        error_message=str(exc),
+                    )
+                )
+                update_observation(
+                    root_obs,
+                    metadata={"error_message": str(exc), "latencies_ms": {"total_ms": total_ms}},
+                )
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+            llm_meta = response.llm_result
+            retrieved_ids = [c.chunk_id for c in response.retrieved_chunks]
+            invalid_ids = list(response.invalid_citation_ids)
+            insert_query_trace(
+                QueryTraceRecord(
+                    trace_id=trace_id,
+                    request_id=req_id,
+                    tenant_id=current_user.tenant_id,
+                    user_id=current_user.user_id,
+                    retrieval_mode=response.retrieval_mode,
+                    question_text=request.question,
+                    rewritten_query=response.rewritten_query,
+                    top_vector_score=response.top_vector_score,
+                    retrieved_chunk_ids=retrieved_ids,
+                    invalid_citation_ids=invalid_ids,
+                    abstained=response.abstained,
+                    abstention_reason=response.abstention_reason,
+                    prompt_tokens=llm_meta.prompt_tokens if llm_meta else None,
+                    completion_tokens=llm_meta.completion_tokens if llm_meta else None,
+                    total_tokens=llm_meta.total_tokens if llm_meta else None,
+                    llm_provider=llm_meta.provider if llm_meta else None,
+                    llm_model=llm_meta.model if llm_meta else None,
+                    latencies_ms=response.latencies_ms,
+                )
             )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except LLMError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            update_observation(
+                root_obs,
+                output=sanitize_trace_payload(question=None, answer=response.answer)["output"],
+                metadata={
+                    "trace_id": trace_id,
+                    "request_id": req_id,
+                    "tenant_id": current_user.tenant_id,
+                    "retrieval_mode": response.retrieval_mode,
+                    "abstained": response.abstained,
+                    "abstention_reason": response.abstention_reason,
+                    "top_vector_score": response.top_vector_score,
+                    "retrieved_chunk_ids": retrieved_ids,
+                    "invalid_citation_ids": invalid_ids,
+                    "latencies_ms": response.latencies_ms,
+                    "llm_provider": llm_meta.provider if llm_meta else None,
+                    "llm_model": llm_meta.model if llm_meta else None,
+                },
+            )
 
         return AskResponse(
             answer=response.answer,
