@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     s3_addressing_style: Literal["auto", "path", "virtual"] = "auto"
     s3_presign_expires_seconds: int = Field(default=300, ge=60, le=3600)
     max_upload_mb: int = Field(default=25, ge=1, le=200)
+    arq_max_jobs: int = Field(default=4, ge=1)
+    arq_job_timeout_seconds: int = Field(default=300, ge=30)
+    arq_retry_base_seconds: int = Field(default=5, ge=1)
+    arq_max_attempts: int = Field(default=3, ge=1, le=10)
     llm_provider: str = "ollama"
     llm_model: str = "llama3.1:8b"
     ollama_base_url: str = "http://localhost:11434"

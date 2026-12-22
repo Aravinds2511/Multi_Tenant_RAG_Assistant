@@ -1,5 +1,6 @@
 """FastAPI application exposing health probes, /ingest, and /ask endpoints."""
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import logging
@@ -9,6 +10,7 @@ import time
 from typing import Any, Literal
 import uuid
 
+from arq.connections import ArqRedis, RedisSettings, create_pool
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 import psycopg
@@ -24,6 +26,7 @@ from rag_assistant.api.auth import (
 )
 from rag_assistant.api.routes_auth import router as auth_router
 from rag_assistant.api.routes_documents import router as documents_router
+from rag_assistant.api.routes_jobs import router as jobs_router
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations, close_pool, get_connection, get_pool, init_pool
 from rag_assistant.generation.llm_client import LLMClient, LLMError
@@ -206,6 +209,29 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         if application.state.object_store is None and settings.storage_backend == "s3":
             application.state.object_store = S3ObjectStore.from_settings(settings)
 
+        owns_arq = False
+        if application.state.job_enqueuer is None:
+            redis_settings = RedisSettings.from_dsn(settings.redis_url)
+            arq_lock = asyncio.Lock()
+
+            async def _default_enqueue(job_id: str, force: bool) -> None:
+                arq_pool: ArqRedis | None = application.state.arq_pool
+                if arq_pool is None:
+                    async with arq_lock:
+                        arq_pool = application.state.arq_pool
+                        if arq_pool is None:
+                            arq_pool = await create_pool(redis_settings)
+                            application.state.arq_pool = arq_pool
+                await arq_pool.enqueue_job(
+                    "process_document_job",
+                    job_id,
+                    force,
+                    _job_id=job_id,
+                )
+
+            application.state.job_enqueuer = _default_enqueue
+            owns_arq = True
+
         logger.info(
             "application_started",
             extra={
@@ -215,6 +241,11 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
+        if owns_arq and application.state.arq_pool is not None:
+            await application.state.arq_pool.aclose()
+            application.state.arq_pool = None
+        if owns_arq:
+            application.state.job_enqueuer = None
         close_pool()
         application.state.db_pool = None
         if owns_redis and application.state.redis_client is not None:
@@ -227,7 +258,7 @@ def create_app(
     llm_client: LLMClient | None = None,
     redis_client: Any | None = None,
     object_store: ObjectStore | None = None,
-    job_enqueuer: Callable[[str, bool], None] | None = None,
+    job_enqueuer: Callable[[str, bool], Any] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     application = FastAPI(
@@ -240,6 +271,7 @@ def create_app(
     application.state.redis_client = redis_client
     application.state.object_store = object_store
     application.state.job_enqueuer = job_enqueuer
+    application.state.arq_pool = None
     application.state.db_pool = None
 
     @application.middleware("http")
@@ -312,6 +344,7 @@ def create_app(
 
     application.include_router(auth_router)
     application.include_router(documents_router)
+    application.include_router(jobs_router)
 
     # Interim local-path ingest endpoint; replaced by S3/MinIO presigned uploads in Step 1.3.
     @application.post("/api/v1/ingest", response_model=IngestResponse)

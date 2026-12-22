@@ -1,6 +1,8 @@
 """Document lifecycle and presigned S3/MinIO upload routes."""
 
+import asyncio
 from datetime import datetime
+import inspect
 import logging
 from pathlib import Path
 from typing import Any, Literal
@@ -144,10 +146,83 @@ def _get_object_store(request: Request) -> ObjectStore:
     return store
 
 
-def _enqueue_job(request: Request, job_id: str, force: bool) -> None:
+def _mark_enqueue_failed(
+    job_id: str,
+    tenant_id: str,
+    document_id: int,
+    error_message: str,
+    *,
+    revert_version: bool = False,
+) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE ingestion_jobs
+                SET status = 'failed',
+                    error_message = %s,
+                    finished_at = now()
+                WHERE id = %s AND tenant_id = %s
+                """,
+                (error_message, job_id, tenant_id),
+            )
+            if revert_version:
+                cur.execute(
+                    """
+                    UPDATE documents
+                    SET version = GREATEST(1, version - 1),
+                        updated_at = now()
+                    WHERE id = %s AND tenant_id = %s
+                    """,
+                    (document_id, tenant_id),
+                )
+        conn.commit()
+
+
+async def _enqueue_job(
+    request: Request,
+    job_id: str,
+    force: bool,
+    *,
+    tenant_id: str,
+    document_id: int,
+    revert_version: bool = False,
+) -> None:
     enqueuer = getattr(request.app.state, "job_enqueuer", None)
-    if enqueuer is not None:
-        enqueuer(job_id, force)
+    if enqueuer is None:
+        await asyncio.to_thread(
+            _mark_enqueue_failed,
+            job_id,
+            tenant_id,
+            document_id,
+            "Job queue is not configured.",
+            revert_version=revert_version,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Ingestion job queue is unavailable.",
+        )
+    try:
+        result = enqueuer(job_id, force)
+        if inspect.isawaitable(result):
+            await result
+    except Exception as exc:
+        logger.warning(
+            "job_enqueue_failed",
+            extra={"job_id": job_id, "document_id": document_id, "error": str(exc)},
+        )
+        await asyncio.to_thread(
+            _mark_enqueue_failed,
+            job_id,
+            tenant_id,
+            document_id,
+            str(exc),
+            revert_version=revert_version,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Failed to enqueue ingestion job.",
+        ) from exc
 
 
 def _visibility_where(
@@ -346,19 +421,15 @@ def create_upload(
     )
 
 
-@router.post(
-    "/{document_id}/complete",
-    response_model=JobAcceptedResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-)
-def complete_upload(
+def _verify_and_create_ingest_job(
     document_id: int,
-    request: Request,
-    current_user: Principal = Depends(get_current_user),
-) -> JobAcceptedResponse:
-    """Verify the uploaded object exists in storage and enqueue an ingestion job."""
-    settings = get_settings()
-    store = _get_object_store(request)
+    current_user: Principal,
+    store: ObjectStore,
+    *,
+    max_upload_mb: int,
+    max_attempts: int,
+) -> tuple[str, bool]:
+    """Validate S3 object and create (or return existing active) ingest job row."""
     doc = _fetch_visible_document(document_id, current_user)
     if doc.storage_backend != "s3" or not doc.object_key:
         raise HTTPException(
@@ -385,11 +456,11 @@ def complete_upload(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded object is empty (0 bytes).",
         )
-    max_bytes = settings.max_upload_mb * 1024 * 1024
+    max_bytes = max_upload_mb * 1024 * 1024
     if meta.content_length > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f"Uploaded object exceeds maximum allowed size of {settings.max_upload_mb} MB.",
+            detail=f"Uploaded object exceeds maximum allowed size of {max_upload_mb} MB.",
         )
     ext = Path(doc.filename).suffix.lower()
     if meta.content_type:
@@ -401,7 +472,6 @@ def complete_upload(
                 detail=f"Uploaded Content-Type {norm_type!r} is not allowed for {ext} files.",
             )
 
-    existing_job_id: str | None = None
     job_id = str(uuid.uuid4())
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -442,32 +512,61 @@ def complete_upload(
             )
             active_job = cur.fetchone()
             if active_job is not None:
-                existing_job_id = str(active_job[0])
-            else:
-                cur.execute(
-                    """
-                    UPDATE documents
-                    SET file_size_bytes = %s,
-                        updated_at = now()
-                    WHERE id = %s AND tenant_id = %s
-                    """,
-                    (meta.content_length, document_id, current_user.tenant_id),
+                return str(active_job[0]), True
+
+            cur.execute(
+                """
+                UPDATE documents
+                SET file_size_bytes = %s,
+                    updated_at = now()
+                WHERE id = %s AND tenant_id = %s
+                """,
+                (meta.content_length, document_id, current_user.tenant_id),
+            )
+            cur.execute(
+                """
+                INSERT INTO ingestion_jobs (
+                    id, tenant_id, document_id, requested_by, job_type, status, max_attempts
                 )
-                cur.execute(
-                    """
-                    INSERT INTO ingestion_jobs (
-                        id, tenant_id, document_id, requested_by, job_type, status
-                    )
-                    VALUES (%s, %s, %s, %s, 'ingest', 'queued')
-                    """,
-                    (job_id, current_user.tenant_id, document_id, current_user.user_id),
-                )
+                VALUES (%s, %s, %s, %s, 'ingest', 'queued', %s)
+                """,
+                (job_id, current_user.tenant_id, document_id, current_user.user_id, max_attempts),
+            )
         conn.commit()
+    return job_id, False
 
-    if existing_job_id is not None:
-        return JobAcceptedResponse(document_id=document_id, job_id=existing_job_id, job_type="ingest")
 
-    _enqueue_job(request, job_id, False)
+@router.post(
+    "/{document_id}/complete",
+    response_model=JobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def complete_upload(
+    document_id: int,
+    request: Request,
+    current_user: Principal = Depends(get_current_user),
+) -> JobAcceptedResponse:
+    """Verify the uploaded object exists in storage and enqueue an ingestion job."""
+    settings = get_settings()
+    store = _get_object_store(request)
+    job_id, already_active = await asyncio.to_thread(
+        _verify_and_create_ingest_job,
+        document_id,
+        current_user,
+        store,
+        max_upload_mb=settings.max_upload_mb,
+        max_attempts=settings.arq_max_attempts,
+    )
+    if already_active:
+        return JobAcceptedResponse(document_id=document_id, job_id=job_id, job_type="ingest")
+
+    await _enqueue_job(
+        request,
+        job_id,
+        False,
+        tenant_id=current_user.tenant_id,
+        document_id=document_id,
+    )
     return JobAcceptedResponse(document_id=document_id, job_id=job_id, job_type="ingest")
 
 
@@ -616,17 +715,13 @@ def list_document_chunks(
     )
 
 
-@router.post(
-    "/{document_id}/reindex",
-    response_model=JobAcceptedResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-)
-def reindex_document(
+def _create_reindex_job(
     document_id: int,
-    request: Request,
-    current_user: Principal = Depends(get_current_user),
-) -> JobAcceptedResponse:
-    """Increment document version and enqueue a forced re-ingestion job."""
+    current_user: Principal,
+    *,
+    max_attempts: int,
+) -> str:
+    """Verify modify permission, bump document version, and insert a queued reindex job."""
     doc = _fetch_visible_document(document_id, current_user)
     _require_modify_permission(doc, current_user)
     if doc.storage_backend != "s3" or not doc.object_key:
@@ -680,15 +775,42 @@ def reindex_document(
             cur.execute(
                 """
                 INSERT INTO ingestion_jobs (
-                    id, tenant_id, document_id, requested_by, job_type, status
+                    id, tenant_id, document_id, requested_by, job_type, status, max_attempts
                 )
-                VALUES (%s, %s, %s, %s, 'reindex', 'queued')
+                VALUES (%s, %s, %s, %s, 'reindex', 'queued', %s)
                 """,
-                (job_id, current_user.tenant_id, document_id, current_user.user_id),
+                (job_id, current_user.tenant_id, document_id, current_user.user_id, max_attempts),
             )
         conn.commit()
+    return job_id
 
-    _enqueue_job(request, job_id, True)
+
+@router.post(
+    "/{document_id}/reindex",
+    response_model=JobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def reindex_document(
+    document_id: int,
+    request: Request,
+    current_user: Principal = Depends(get_current_user),
+) -> JobAcceptedResponse:
+    """Increment document version and enqueue a forced re-ingestion job."""
+    settings = get_settings()
+    job_id = await asyncio.to_thread(
+        _create_reindex_job,
+        document_id,
+        current_user,
+        max_attempts=settings.arq_max_attempts,
+    )
+    await _enqueue_job(
+        request,
+        job_id,
+        True,
+        tenant_id=current_user.tenant_id,
+        document_id=document_id,
+        revert_version=True,
+    )
     return JobAcceptedResponse(document_id=document_id, job_id=job_id, job_type="reindex")
 
 

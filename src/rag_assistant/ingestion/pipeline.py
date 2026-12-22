@@ -9,6 +9,7 @@ from pathlib import Path
 
 from pgvector import Vector
 import psycopg
+from psycopg_pool import PoolTimeout
 
 from rag_assistant.config import get_settings
 from rag_assistant.db import get_connection
@@ -131,6 +132,15 @@ def compute_sha256(path: Path, chunk_size: int = 65536) -> str:
     return hasher.hexdigest()
 
 
+_TRANSIENT_DB_ERRORS = (
+    psycopg.OperationalError,
+    psycopg.InterfaceError,
+    psycopg.errors.DeadlockDetected,
+    psycopg.errors.SerializationFailure,
+    PoolTimeout,
+)
+
+
 def ingest_file(
     conn: psycopg.Connection,
     tenant_id: str,
@@ -141,15 +151,18 @@ def ingest_file(
     force: bool = False,
     classification: str = "internal",
     allowed_roles: list[str] | None = None,
+    source_uri_override: str | None = None,
+    filename_override: str | None = None,
+    reraise_transient: bool = False,
 ) -> IngestFileResult:
     """Ingest a single file idempotently using (tenant_id, source_uri) and SHA-256."""
     if not tenant_id or not tenant_id.strip():
         raise ValueError("tenant_id must be a non-empty string.")
     norm_classification, norm_roles = _normalize_permissions(classification, allowed_roles)
     resolved = file_path.resolve()
-    source_uri = str(resolved)
-    filename = resolved.name
-    file_type = resolved.suffix.lower().lstrip(".") or "unknown"
+    source_uri = source_uri_override or str(resolved)
+    filename = filename_override or resolved.name
+    file_type = Path(filename).suffix.lower().lstrip(".") or "unknown"
 
     try:
         content_hash = compute_sha256(resolved)
@@ -348,6 +361,9 @@ def ingest_file(
             bump_corpus_version(cur, tenant_id)
         conn.commit()
     except Exception as exc:
+        if reraise_transient and isinstance(exc, _TRANSIENT_DB_ERRORS):
+            conn.rollback()
+            raise
         conn.rollback()
         with conn.cursor() as cur:
             cur.execute(
