@@ -13,6 +13,7 @@ from psycopg_pool import PoolTimeout
 from rag_assistant.config import get_settings
 from rag_assistant.db import get_connection
 from rag_assistant.ingestion.pipeline import IngestFileResult, ingest_file
+from rag_assistant.observability.tracing import ingestion_trace, update_observation
 from rag_assistant.retrieval.embeddings import Embedder
 from rag_assistant.storage.object_store import ObjectStore, StorageError
 
@@ -254,105 +255,151 @@ async def process_document_job(
     force: bool = False,
 ) -> dict[str, Any]:
     """ARQ task that downloads an S3/MinIO object, ingests it, and syncs job state."""
-    state, claim = await asyncio.to_thread(_claim_job, job_id)
-    if state in {"missing", "done", "failed", "missing_object"} or claim is None:
-        logger.info("worker_job_skipped", extra={"job_id": job_id, "reason": state})
-        return {"job_id": job_id, "status": state}
+    with ingestion_trace(job_id=job_id, force=force) as obs:
+        state, claim = await asyncio.to_thread(_claim_job, job_id)
+        if state in {"missing", "done", "failed", "missing_object"} or claim is None:
+            logger.info("worker_job_skipped", extra={"job_id": job_id, "reason": state})
+            update_observation(obs, metadata={"job_id": job_id, "force": force, "status": state})
+            return {"job_id": job_id, "status": state}
 
-    object_store: ObjectStore = ctx["object_store"]
-    embedder: Embedder | None = ctx.get("embedder")
-    retry_base = int(ctx.get("retry_base_seconds", get_settings().arq_retry_base_seconds))
+        object_store: ObjectStore = ctx["object_store"]
+        embedder: Embedder | None = ctx.get("embedder")
+        retry_base = int(ctx.get("retry_base_seconds", get_settings().arq_retry_base_seconds))
+        base_meta: dict[str, Any] = {
+            "job_id": job_id,
+            "force": force,
+            "tenant_id": claim.tenant_id,
+            "document_id": claim.document_id,
+            "attempt": claim.attempts,
+            "max_attempts": claim.max_attempts,
+        }
 
-    try:
-        result, chunk_count = await asyncio.to_thread(
-            _run_ingestion_sync,
-            claim,
-            object_store,
-            force=force,
-            embedder=embedder,
-        )
-    except _TRANSIENT_ERRORS as exc:
-        err_msg = str(exc)
-        effective_attempt = max(claim.attempts, int(ctx.get("job_try", claim.attempts)))
-        if effective_attempt < claim.max_attempts:
-            defer_seconds = retry_base * (2 ** (effective_attempt - 1))
-            logger.warning(
-                "worker_job_retrying",
+        try:
+            result, chunk_count = await asyncio.to_thread(
+                _run_ingestion_sync,
+                claim,
+                object_store,
+                force=force,
+                embedder=embedder,
+            )
+        except _TRANSIENT_ERRORS as exc:
+            err_msg = str(exc)
+            effective_attempt = max(claim.attempts, int(ctx.get("job_try", claim.attempts)))
+            if effective_attempt < claim.max_attempts:
+                defer_seconds = retry_base * (2 ** (effective_attempt - 1))
+                logger.warning(
+                    "worker_job_retrying",
+                    extra={
+                        "job_id": job_id,
+                        "document_id": claim.document_id,
+                        "attempt": effective_attempt,
+                        "max_attempts": claim.max_attempts,
+                        "defer_seconds": defer_seconds,
+                        "error": err_msg,
+                    },
+                )
+                await asyncio.to_thread(_mark_job_retrying, job_id, err_msg)
+                update_observation(
+                    obs,
+                    metadata={
+                        **base_meta,
+                        "attempt": effective_attempt,
+                        "status": "retrying",
+                        "defer_seconds": defer_seconds,
+                        "error_message": err_msg,
+                    },
+                )
+                raise Retry(defer=defer_seconds) from exc
+
+            logger.error(
+                "worker_job_retries_exhausted",
                 extra={
                     "job_id": job_id,
                     "document_id": claim.document_id,
-                    "attempt": effective_attempt,
-                    "max_attempts": claim.max_attempts,
-                    "defer_seconds": defer_seconds,
+                    "attempts": effective_attempt,
                     "error": err_msg,
                 },
             )
-            await asyncio.to_thread(_mark_job_retrying, job_id, err_msg)
-            raise Retry(defer=defer_seconds) from exc
+            await asyncio.to_thread(
+                _mark_job_failed,
+                job_id,
+                claim.tenant_id,
+                claim.document_id,
+                err_msg,
+            )
+            update_observation(
+                obs,
+                metadata={
+                    **base_meta,
+                    "attempt": effective_attempt,
+                    "status": "failed",
+                    "error_message": err_msg,
+                },
+            )
+            return {"job_id": job_id, "status": "failed", "error": err_msg}
+        except Exception as exc:
+            err_msg = str(exc)
+            logger.exception(
+                "worker_job_unexpected_failure",
+                extra={"job_id": job_id, "document_id": claim.document_id},
+            )
+            await asyncio.to_thread(
+                _mark_job_failed,
+                job_id,
+                claim.tenant_id,
+                claim.document_id,
+                err_msg,
+            )
+            update_observation(
+                obs,
+                metadata={**base_meta, "status": "failed", "error_message": err_msg},
+            )
+            return {"job_id": job_id, "status": "failed", "error": err_msg}
 
-        logger.error(
-            "worker_job_retries_exhausted",
+        if result.status == "failed":
+            err_msg = result.error or "Ingestion failed."
+            logger.warning(
+                "worker_job_permanent_failure",
+                extra={
+                    "job_id": job_id,
+                    "document_id": claim.document_id,
+                    "error": err_msg,
+                },
+            )
+            await asyncio.to_thread(
+                _mark_job_failed,
+                job_id,
+                claim.tenant_id,
+                claim.document_id,
+                err_msg,
+            )
+            update_observation(
+                obs,
+                metadata={**base_meta, "status": "failed", "error_message": err_msg},
+            )
+            return {"job_id": job_id, "status": "failed", "error": err_msg}
+
+        await asyncio.to_thread(_mark_job_done, job_id, chunk_count)
+        update_observation(
+            obs,
+            metadata={
+                **base_meta,
+                "status": "done",
+                "ingest_status": result.status,
+                "chunk_count": chunk_count,
+            },
+        )
+        logger.info(
+            "worker_job_done",
             extra={
                 "job_id": job_id,
                 "document_id": claim.document_id,
-                "attempts": effective_attempt,
-                "error": err_msg,
+                "chunk_count": chunk_count,
+                "ingest_status": result.status,
             },
         )
-        await asyncio.to_thread(
-            _mark_job_failed,
-            job_id,
-            claim.tenant_id,
-            claim.document_id,
-            err_msg,
-        )
-        return {"job_id": job_id, "status": "failed", "error": err_msg}
-    except Exception as exc:
-        err_msg = str(exc)
-        logger.exception(
-            "worker_job_unexpected_failure",
-            extra={"job_id": job_id, "document_id": claim.document_id},
-        )
-        await asyncio.to_thread(
-            _mark_job_failed,
-            job_id,
-            claim.tenant_id,
-            claim.document_id,
-            err_msg,
-        )
-        return {"job_id": job_id, "status": "failed", "error": err_msg}
-
-    if result.status == "failed":
-        err_msg = result.error or "Ingestion failed."
-        logger.warning(
-            "worker_job_permanent_failure",
-            extra={
-                "job_id": job_id,
-                "document_id": claim.document_id,
-                "error": err_msg,
-            },
-        )
-        await asyncio.to_thread(
-            _mark_job_failed,
-            job_id,
-            claim.tenant_id,
-            claim.document_id,
-            err_msg,
-        )
-        return {"job_id": job_id, "status": "failed", "error": err_msg}
-
-    await asyncio.to_thread(_mark_job_done, job_id, chunk_count)
-    logger.info(
-        "worker_job_done",
-        extra={
+        return {
             "job_id": job_id,
-            "document_id": claim.document_id,
+            "status": "done",
             "chunk_count": chunk_count,
-            "ingest_status": result.status,
-        },
-    )
-    return {
-        "job_id": job_id,
-        "status": "done",
-        "chunk_count": chunk_count,
-    }
+        }

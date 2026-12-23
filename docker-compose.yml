@@ -162,6 +162,11 @@ services:
       ARQ_MAX_JOBS: ${ARQ_MAX_JOBS:-2}
       ARQ_JOB_TIMEOUT_SECONDS: ${ARQ_JOB_TIMEOUT_SECONDS:-300}
       ARQ_MAX_ATTEMPTS: ${ARQ_MAX_ATTEMPTS:-3}
+      LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      OBSERVABILITY_CAPTURE_CONTENT: ${OBSERVABILITY_CAPTURE_CONTENT:-false}
     volumes:
       - hf_cache:/home/appuser/.cache/huggingface
     restart: unless-stopped

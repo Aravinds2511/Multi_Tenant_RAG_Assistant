@@ -182,6 +182,39 @@ def rag_trace(
 
 
 @contextmanager
+def ingestion_trace(
+    *,
+    job_id: str,
+    force: bool = False,
+    tenant_id: str | None = None,
+    document_id: int | None = None,
+    attempt: int | None = None,
+) -> Iterator[Any | None]:
+    """Open a parent Langfuse observation for an async document ingestion job."""
+    _, capture = _get_langfuse_client()
+    raw_id = job_id.replace("-", "").lower()
+    is_hex_32 = len(raw_id) == 32 and all(c in "0123456789abcdef" for c in raw_id)
+    metadata: dict[str, Any] = {
+        "job_id": job_id,
+        "force": force,
+        "capture_content": capture,
+    }
+    if tenant_id is not None:
+        metadata["tenant_id"] = tenant_id
+    if document_id is not None:
+        metadata["document_id"] = document_id
+    if attempt is not None:
+        metadata["attempt"] = attempt
+    with _safe_observation(
+        "ingestion",
+        as_type="span",
+        trace_context={"trace_id": raw_id} if is_hex_32 else None,
+        metadata=metadata,
+    ) as obs:
+        yield obs
+
+
+@contextmanager
 def trace_span(
     name: str,
     metadata: dict[str, Any] | None = None,

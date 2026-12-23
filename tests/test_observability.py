@@ -444,3 +444,46 @@ def test_langfuse_enabled_nested_spans_usage_and_exception_propagation(
         assert gen["usage_details"] == {"input": 40, "output": 10, "total": 50}
     finally:
         get_settings.cache_clear()
+
+
+def test_ingestion_trace_emits_span_with_job_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from rag_assistant.observability import tracing as tracing_mod
+    from rag_assistant.observability.tracing import ingestion_trace, update_observation
+
+    recorded: list[dict[str, object]] = []
+
+    class _FakeObs:
+        def __init__(self, record: dict[str, object]) -> None:
+            self.record = record
+
+        def update(self, **kwargs: object) -> None:
+            self.record.update(kwargs)
+
+    class _FakeCM:
+        def __init__(self, record: dict[str, object]) -> None:
+            self.record = record
+
+        def __enter__(self) -> _FakeObs:
+            recorded.append(self.record)
+            return _FakeObs(self.record)
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> bool:
+            return False
+
+    class _FakeLangfuse:
+        def start_as_current_observation(self, **kwargs: object) -> _FakeCM:
+            return _FakeCM(dict(kwargs))
+
+    monkeypatch.setattr(tracing_mod, "_get_langfuse_client", lambda: (_FakeLangfuse(), False))
+    job_id = str(uuid.uuid4())
+    with ingestion_trace(job_id=job_id, force=True, tenant_id="alpha", document_id=7, attempt=1) as obs:
+        update_observation(obs, metadata={"job_id": job_id, "status": "done", "chunk_count": 12})
+
+    assert len(recorded) == 1
+    span = recorded[0]
+    assert span["name"] == "ingestion"
+    assert span["as_type"] == "span"
+    assert span["trace_context"] == {"trace_id": job_id.replace("-", "")}
+    assert span["metadata"] == {"job_id": job_id, "status": "done", "chunk_count": 12}

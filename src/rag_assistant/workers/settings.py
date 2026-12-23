@@ -8,6 +8,7 @@ from arq.connections import RedisSettings
 from rag_assistant.config import get_settings
 from rag_assistant.db import apply_migrations, close_pool, init_pool
 from rag_assistant.observability.logging import configure_logging
+from rag_assistant.observability.tracing import flush_tracing
 from rag_assistant.retrieval.embeddings import get_embedder
 from rag_assistant.storage.object_store import S3ObjectStore
 from rag_assistant.workers.ingest_worker import process_document_job
@@ -43,7 +44,8 @@ async def on_startup(ctx: dict[str, Any]) -> None:
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:
-    """Close shared DB pool cleanly on worker exit."""
+    """Flush traces and close shared DB pool cleanly on worker exit."""
+    flush_tracing()
     close_pool()
     logger.info("worker_stopped")
 
