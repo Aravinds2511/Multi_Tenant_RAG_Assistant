@@ -1,0 +1,99 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      image_uri: ${{ steps.meta.outputs.image_uri }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push SHA-tagged image
+        id: meta
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPO: ${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+          docker build -t "${IMAGE_URI}" .
+          docker push "${IMAGE_URI}"
+          echo "image_uri=${IMAGE_URI}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build-and-push
+    runs-on: self-hosted
+    timeout-minutes: 10
+    environment: production
+
+    steps:
+      - name: Pull image, restart services, and health-gate with rollback
+        env:
+          NEW_IMAGE: ${{ needs.build-and-push.outputs.image_uri }}
+          DEPLOY_DIR: /opt/rag-assistant
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -euo pipefail
+          cd "${DEPLOY_DIR}"
+
+          PREV_IMAGE=""
+          if [ -f .current_image ]; then
+            PREV_IMAGE="$(cat .current_image)"
+          fi
+
+          # Authenticate Docker to ECR using the EC2 instance role.
+          REGISTRY="$(echo "${NEW_IMAGE}" | cut -d'/' -f1)"
+          aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
+
+          docker pull "${NEW_IMAGE}"
+          RAG_IMAGE="${NEW_IMAGE}" docker compose -f docker-compose.prod.yml up -d --no-build api worker
+
+          echo "Waiting for /health/ready and running worker..."
+          READY=false
+          for i in $(seq 1 12); do
+            WORKER_STATUS="$(docker inspect -f '{{.State.Status}}' rag_assistant_worker 2>/dev/null || echo 'missing')"
+            if curl -fsS http://localhost:8000/health/ready > /dev/null && [ "${WORKER_STATUS}" = "running" ]; then
+              READY=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "${READY}" != "true" ]; then
+            echo "Readiness check failed! Attempting rollback..."
+            if [ -n "${PREV_IMAGE}" ]; then
+              RAG_IMAGE="${PREV_IMAGE}" docker compose -f docker-compose.prod.yml up -d --no-build api worker
+              echo "Rolled back to ${PREV_IMAGE}"
+            fi
+            exit 1
+          fi
+
+          echo "${NEW_IMAGE}" > .current_image
+          docker image prune -f
+          echo "Deployed ${NEW_IMAGE} successfully."

@@ -15,6 +15,7 @@ from rag_assistant.config import get_settings
 
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 _CONNECT_TIMEOUT_IN_DSN = re.compile(r"(?:^|[?&\s])connect_timeout\s*=")
+_MIGRATION_ADVISORY_LOCK_ID = 72491820413
 
 _pool: ConnectionPool | None = None
 _pool_lock = threading.Lock()
@@ -130,27 +131,37 @@ def apply_migrations(
     with psycopg.connect(url) as conn:
         _try_register_vector(conn)
         with conn.cursor() as cur:
-            cur.execute(
-                """
-                CREATE TABLE IF NOT EXISTS schema_migrations (
-                    filename TEXT PRIMARY KEY,
-                    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-                )
-                """
-            )
-            cur.execute("SELECT filename FROM schema_migrations")
-            already_applied = {row[0] for row in cur.fetchall()}
-
-            for sql_file in sql_files:
-                if sql_file.name in already_applied:
-                    continue
-                sql = sql_file.read_text(encoding="utf-8")
-                cur.execute(sql)
+            # Serialize concurrent api/worker startups against a fresh database.
+            cur.execute("SELECT pg_advisory_lock(%s)", (_MIGRATION_ADVISORY_LOCK_ID,))
+            conn.commit()
+            try:
                 cur.execute(
-                    "INSERT INTO schema_migrations (filename) VALUES (%s)",
-                    (sql_file.name,),
+                    """
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        filename TEXT PRIMARY KEY,
+                        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                    )
+                    """
                 )
-                applied.append(sql_file.name)
-        conn.commit()
+                cur.execute("SELECT filename FROM schema_migrations")
+                already_applied = {row[0] for row in cur.fetchall()}
+
+                for sql_file in sql_files:
+                    if sql_file.name in already_applied:
+                        continue
+                    sql = sql_file.read_text(encoding="utf-8")
+                    cur.execute(sql)
+                    cur.execute(
+                        "INSERT INTO schema_migrations (filename) VALUES (%s)",
+                        (sql_file.name,),
+                    )
+                    applied.append(sql_file.name)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                cur.execute("SELECT pg_advisory_unlock(%s)", (_MIGRATION_ADVISORY_LOCK_ID,))
+                conn.commit()
 
     return applied

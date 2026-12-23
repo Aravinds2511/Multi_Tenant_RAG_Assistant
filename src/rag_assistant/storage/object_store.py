@@ -180,9 +180,11 @@ class S3ObjectStore:
         *,
         bucket: str,
         client: Any,
+        presign_client: Any | None = None,
     ) -> None:
         self.bucket = bucket
         self._client = client
+        self._presign_client = presign_client if presign_client is not None else client
 
     @classmethod
     def from_settings(cls, settings: Settings | None = None) -> "S3ObjectStore":
@@ -191,17 +193,26 @@ class S3ObjectStore:
             signature_version="s3v4",
             s3={"addressing_style": cfg.s3_addressing_style},
         )
-        client_kwargs: dict[str, Any] = {
+        base_kwargs: dict[str, Any] = {
             "region_name": cfg.s3_region,
             "config": boto_cfg,
         }
+        if cfg.s3_access_key_id and cfg.s3_secret_access_key:
+            base_kwargs["aws_access_key_id"] = cfg.s3_access_key_id
+            base_kwargs["aws_secret_access_key"] = cfg.s3_secret_access_key
+
+        client_kwargs = dict(base_kwargs)
         if cfg.s3_endpoint_url:
             client_kwargs["endpoint_url"] = cfg.s3_endpoint_url
-        if cfg.s3_access_key_id and cfg.s3_secret_access_key:
-            client_kwargs["aws_access_key_id"] = cfg.s3_access_key_id
-            client_kwargs["aws_secret_access_key"] = cfg.s3_secret_access_key
         client = boto3.client("s3", **client_kwargs)
-        return cls(bucket=cfg.s3_bucket, client=client)
+
+        presign_client: Any | None = None
+        if cfg.s3_public_endpoint_url and cfg.s3_public_endpoint_url != cfg.s3_endpoint_url:
+            presign_kwargs = dict(base_kwargs)
+            presign_kwargs["endpoint_url"] = cfg.s3_public_endpoint_url
+            presign_client = boto3.client("s3", **presign_kwargs)
+
+        return cls(bucket=cfg.s3_bucket, client=client, presign_client=presign_client)
 
     def create_presigned_upload_url(
         self,
@@ -213,7 +224,7 @@ class S3ObjectStore:
     ) -> str:
         try:
             return str(
-                self._client.generate_presigned_url(
+                self._presign_client.generate_presigned_url(
                     ClientMethod="put_object",
                     Params={
                         "Bucket": self.bucket,
@@ -239,7 +250,7 @@ class S3ObjectStore:
             safe_name = "document"
         try:
             return str(
-                self._client.generate_presigned_url(
+                self._presign_client.generate_presigned_url(
                     ClientMethod="get_object",
                     Params={
                         "Bucket": self.bucket,
