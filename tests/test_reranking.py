@@ -10,7 +10,7 @@ import pytest
 
 from rag_assistant.cli import main as cli_main
 from rag_assistant.db import apply_migrations, get_connection
-from rag_assistant.evaluation.runner import EvalCase, evaluate_ablation, run_ablation
+from rag_assistant.evaluation.runner import EvalCase, evaluate_ablation
 from rag_assistant.generation.llm_client import LLMError
 from rag_assistant.generation.qa import answer_question
 from rag_assistant.ingestion.pipeline import ingest_directory

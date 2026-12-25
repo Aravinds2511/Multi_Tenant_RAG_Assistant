@@ -15,7 +15,6 @@ from rag_assistant.generation.llm_client import (
 )
 from rag_assistant.generation.prompts import (
     ABSTENTION_ANSWER,
-    build_user_prompt,
     format_evidence_context,
 )
 from rag_assistant.generation.qa import answer_question, generate_grounded_answer
